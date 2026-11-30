@@ -5,11 +5,18 @@ import { Linking, Platform, ToastAndroid } from "react-native";
 
 export const LocationContext = createContext(null);
 
+// Below this speed (m/s, ~5 km/h) GPS direction isn't reliable.
+const MIN_COURSE_SPEED = 1.4;
+
 // Holds the user's location for the whole app, so every screen shares it.
 // Asks for location only when locateUser is called (e.g. on "Start Trip").
 export function LocationProvider({ children }) {
   // [longitude, latitude] of the user, once found.
   const [userLngLat, setUserLngLat] = useState(null);
+  // Direction of travel from GPS, in degrees from north; null until known.
+  // Only trusted while moving: when slow or stopped it jumps around, so the
+  // last good one is kept.
+  const [userCourse, setUserCourse] = useState(null);
   // True while waiting on the GPS fix, which can take a few seconds.
   const [locating, setLocating] = useState(false);
   const { toast } = useToast();
@@ -22,8 +29,18 @@ export function LocationProvider({ children }) {
 
     Location.watchPositionAsync(
       // Real-time: a new fix about every second, or after moving 1 m.
-      { accuracy: Location.Accuracy.High, timeInterval: 1000, distanceInterval: 1 },
-      ({ coords }) => setUserLngLat([coords.longitude, coords.latitude]),
+      {
+        accuracy: Location.Accuracy.High,
+        timeInterval: 1000,
+        distanceInterval: 1,
+      },
+      ({ coords }) => {
+        setUserLngLat([coords.longitude, coords.latitude]);
+        // speed / heading are null or -1 when the phone doesn't know them.
+        if (coords.speed >= MIN_COURSE_SPEED && coords.heading >= 0) {
+          setUserCourse(coords.heading);
+        }
+      },
     )
       .then((sub) => {
         // The screen may have closed before watching started.
@@ -136,8 +153,8 @@ export function LocationProvider({ children }) {
 
   // Stable value, so consumers re-render only when something in it changes.
   const value = useMemo(
-    () => ({ userLngLat, locating, locateUser, watchUser }),
-    [userLngLat, locating, locateUser, watchUser],
+    () => ({ userLngLat, userCourse, locating, locateUser, watchUser }),
+    [userLngLat, userCourse, locating, locateUser, watchUser],
   );
 
   return (

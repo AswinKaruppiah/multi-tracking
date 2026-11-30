@@ -25,7 +25,13 @@ export default function TripMap() {
     satellite,
     dropPin,
     showStreetMap,
+    started,
+    mode,
   } = useTrip();
+
+  // After Start, vehicles get the GPS-direction arrow; walkers keep the
+  // compass cone (the phone is usually held facing forward).
+  const showArrow = started && mode !== "foot-walking";
 
   // Map rotation, so the heading cone still points the real-world direction.
   // A shared value: rotating the map doesn't re-render anything.
@@ -85,7 +91,7 @@ export default function TripMap() {
             <DestinationMarker lngLat={destination?.lngLat} />
           </Show.If>
         </Show>
-        <UserMarker bearing={bearing} />
+        <UserMarker bearing={bearing} showArrow={showArrow} />
       </Map>
 
       <Show>

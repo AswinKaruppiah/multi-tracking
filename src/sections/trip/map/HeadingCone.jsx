@@ -1,12 +1,9 @@
 import { memo } from "react";
 import { StyleSheet } from "react-native";
-import Animated, {
-  useAnimatedReaction,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 import Svg, { Defs, Path, RadialGradient, Stop } from "react-native-svg";
+
+import useHeadingRotation from "@/hooks/useHeadingRotation";
 
 // Beam box size; UserMarker's wrapper must match so the dot sits at its centre.
 export const BEAM_SIZE = 150;
@@ -24,34 +21,8 @@ const BEAM_PATH = `M${C} ${C} L${left[0]} ${left[1]} A${R} ${R} 0 0 1 ${right[0]
 // (compass) and `bearing` (map rotation) are shared values, so it turns on the
 // UI thread with no React re-renders.
 function HeadingCone({ heading, bearing }) {
-  const angle = useSharedValue(0);
-  // Hidden until the compass sends its first reading (~1 s after opening),
-  // so the beam never shows pointing north and then spinning round.
-  const ready = useSharedValue(false);
-
-  useAnimatedReaction(
-    () => (heading.get() < 0 ? null : heading.get() - bearing.get()),
-    (target) => {
-      if (target === null) return;
-
-      // First reading: point straight at it, no spin from 0°.
-      if (!ready.get()) {
-        angle.set(target);
-        ready.set(true);
-        return;
-      }
-
-      const current = angle.get();
-      // Turn the short way round: 350° → 10° is +20°, not -340°.
-      const delta = ((((target - current) % 360) + 540) % 360) - 180;
-      angle.set(withTiming(current + delta, { duration: 200 }));
-    },
-  );
-
-  const rotation = useAnimatedStyle(() => ({
-    opacity: withTiming(ready.get() ? 1 : 0, { duration: 150 }),
-    transform: [{ rotate: `${angle.get()}deg` }],
-  }));
+  // Hidden until the compass sends its first reading (~1 s after opening).
+  const rotation = useHeadingRotation(heading, bearing);
 
   return (
     <Animated.View pointerEvents="none" style={[styles.container, rotation]}>

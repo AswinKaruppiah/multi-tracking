@@ -2,7 +2,7 @@ import { useContext } from "react";
 
 import { LocationContext } from "@/context/location/LocationContext";
 
-// { userLngLat, locating, locateUser, watchUser } — shared across all screens.
+// { userLngLat, userCourse, locating, locateUser, watchUser } — shared across all screens.
 export default function useUserLocation() {
   const context = useContext(LocationContext);
   if (!context) {

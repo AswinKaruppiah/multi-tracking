@@ -23,6 +23,7 @@ export default function DestinationSheet() {
     clearDestination,
     routeQuery,
     showDirections,
+    startTrip,
     sheetTop,
     setSheetHeight,
   } = trip;
@@ -103,8 +104,7 @@ export default function DestinationSheet() {
               <Show>
                 <Show.If isTrue={!!routeQuery.data}>
                   <Pressable
-                    // Not wired up yet.
-                    onPress={() => {}}
+                    onPress={startTrip}
                     className="h-12 flex-1 flex-row items-center justify-center gap-2 rounded-full bg-brand-black active:opacity-80"
                   >
                     <Navigation size={18} color="#FFFFFF" strokeWidth={1.75} />

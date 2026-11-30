@@ -49,10 +49,15 @@ export function TripProvider({ children }) {
     clearRoutes,
   } = useRoute({ destination, mode, locateUser });
 
+  // True once Start is tapped; a new or cleared pin ends it.
+  const [started, setStarted] = useState(false);
+  const startTrip = useCallback(() => setStarted(true), []);
+
   // Long-press on the map drops a pin there; its routes wait for Directions.
   const dropPin = useCallback(
     ([lng, lat]) => {
       clearRoutes();
+      setStarted(false);
       setDestination({
         name: "Dropped pin",
         address: `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
@@ -64,6 +69,7 @@ export function TripProvider({ children }) {
 
   const clearDestination = useCallback(() => {
     clearRoutes();
+    setStarted(false);
     setDestination(null);
   }, [clearRoutes]);
 
@@ -116,6 +122,9 @@ export function TripProvider({ children }) {
       selectedRoute,
       selectRoute,
       showDirections,
+      // Trip
+      started,
+      startTrip,
       // Sheet ↔ map buttons
       setSheetHeight,
       screenHeight,
@@ -137,6 +146,8 @@ export function TripProvider({ children }) {
       selectedRoute,
       selectRoute,
       showDirections,
+      started,
+      startTrip,
       screenHeight,
       sheetTop,
     ],
