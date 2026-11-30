@@ -1,5 +1,5 @@
 import { BottomSheet } from "heroui-native";
-import { Route } from "lucide-react-native";
+import { Navigation, Route } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
@@ -99,20 +99,39 @@ export default function DestinationSheet() {
                   Clear
                 </Text>
               </Pressable>
-              <Pressable
-                onPress={showDirections}
-                // Any request running (first load, refresh or retry).
-                disabled={routeQuery.isFetching}
-                className="h-12 flex-1 flex-row items-center justify-center gap-2 rounded-full bg-brand-black active:opacity-80"
-              >
-                <Route size={18} color="#FFFFFF" strokeWidth={1.75} />
-                <Text className="font-helvetica text-base text-brand-white">
-                  <Show>
-                    <Show.If isTrue={routeQuery.isLoading}>Finding…</Show.If>
-                    <Show.Else>Directions</Show.Else>
-                  </Show>
-                </Text>
-              </Pressable>
+              {/* Directions until routes are shown, then Start. */}
+              <Show>
+                <Show.If isTrue={!!routeQuery.data}>
+                  <Pressable
+                    // Not wired up yet.
+                    onPress={() => {}}
+                    className="h-12 flex-1 flex-row items-center justify-center gap-2 rounded-full bg-brand-black active:opacity-80"
+                  >
+                    <Navigation size={18} color="#FFFFFF" strokeWidth={1.75} />
+                    <Text className="font-helvetica text-base text-brand-white">
+                      Start
+                    </Text>
+                  </Pressable>
+                </Show.If>
+                <Show.Else>
+                  <Pressable
+                    onPress={showDirections}
+                    // Any request running (first load, refresh or retry).
+                    disabled={routeQuery.isFetching}
+                    className="h-12 flex-1 flex-row items-center justify-center gap-2 rounded-full bg-brand-black active:opacity-80"
+                  >
+                    <Route size={18} color="#FFFFFF" strokeWidth={1.75} />
+                    <Text className="font-helvetica text-base text-brand-white">
+                      <Show>
+                        <Show.If isTrue={routeQuery.isLoading}>
+                          Finding…
+                        </Show.If>
+                        <Show.Else>Directions</Show.Else>
+                      </Show>
+                    </Text>
+                  </Pressable>
+                </Show.Else>
+              </Show>
             </View>
           </BottomSheet.Content>
         </TripPortalBridge>
