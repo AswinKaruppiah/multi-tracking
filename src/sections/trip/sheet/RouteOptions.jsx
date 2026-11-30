@@ -12,7 +12,9 @@ export default function RouteOptions() {
   const { routes } = routeQuery.data;
 
   return (
-    <View className="flex-row gap-2">
+    // min-h-[72px]: same height as the hint, skeleton and error, so the
+    // sheet doesn't resize. The cards stretch to fill it.
+    <View className="min-h-[72px] flex-row gap-2">
       {routes.map((route, index) => {
         const active = index === selectedRoute;
         return (

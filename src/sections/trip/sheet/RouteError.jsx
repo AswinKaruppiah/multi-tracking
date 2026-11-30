@@ -18,7 +18,8 @@ export default function RouteError() {
     : "Couldn't find a route to this spot";
 
   return (
-    <View className="flex-row items-center gap-3 rounded-2xl bg-red-50 px-3 py-2.5">
+    // min-h-[72px]: same height as the route cards, so the sheet doesn't jump.
+    <View className="min-h-[72px] flex-row items-center gap-3 rounded-2xl bg-red-50 px-3 py-2.5">
       <Text
         numberOfLines={2}
         className="flex-1 font-helvetica text-sm text-red-600"

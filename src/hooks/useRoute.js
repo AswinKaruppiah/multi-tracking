@@ -38,8 +38,24 @@ export default function useRoute({ destination, mode, locateUser }) {
   // re-render the whole screen with it.
   const { data, error, isLoading, isRefetching, isFetching, isError, refetch } =
     query;
+
+  // True from the Directions tap until the location checks finish (~85 ms),
+  // before TanStack has a request to run. Counted as loading, so the skeleton
+  // and "Finding…" show on the tap itself, not after those checks.
+  const [locating, setLocating] = useState(false);
+
   const routeQuery = useMemo(
     () => ({
+      data,
+      error,
+      // Routes already on screen stay there (no skeleton, no "Finding…").
+      isLoading: isLoading || (locating && !data),
+      isRefetching,
+      isFetching: isFetching || locating,
+      isError,
+      refetch,
+    }),
+    [
       data,
       error,
       isLoading,
@@ -47,18 +63,26 @@ export default function useRoute({ destination, mode, locateUser }) {
       isFetching,
       isError,
       refetch,
-    }),
-    [data, error, isLoading, isRefetching, isFetching, isError, refetch],
+      locating,
+    ],
   );
 
   // Ask for routes from where the user is now. If they're still near the
   // saved start, keep it, so the cache key (and cached routes) stay the same.
   const requestRoutes = useCallback(async () => {
-    const now = await locateUser();
-    if (!now) return;
-    setRouteStart((start) =>
-      start && distanceMeters(start, now) < REFETCH_AFTER_METERS ? start : now,
-    );
+    setLocating(true);
+    try {
+      const now = await locateUser();
+      if (!now) return;
+      setRouteStart((start) =>
+        start && distanceMeters(start, now) < REFETCH_AFTER_METERS
+          ? start
+          : now,
+      );
+    } finally {
+      // Same render as setRouteStart: TanStack's own loading takes over.
+      setLocating(false);
+    }
   }, [locateUser]);
 
   // New or cleared pin: no routes until Directions is tapped again.

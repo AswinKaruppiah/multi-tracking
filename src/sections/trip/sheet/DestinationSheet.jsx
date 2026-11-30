@@ -7,6 +7,7 @@ import Show from "@/components/Show";
 import { TripPortalBridge, useTrip } from "@/context/trip/TripContext";
 
 import RouteError from "./RouteError";
+import RouteHint from "./RouteHint";
 import RouteOptions from "./RouteOptions";
 import RouteOptionsLoading from "./RouteOptionsLoading";
 import TravelModePicker from "./TravelModePicker";
@@ -70,7 +71,9 @@ export default function DestinationSheet() {
             <View className="mt-6 gap-2">
               <TravelModePicker />
               {/* TanStack's states, in order: routes (kept on screen during a
-                  background refresh), first load, failed. */}
+                  background refresh), first load, failed, not asked yet.
+                  All four are the same height, so the sheet never resizes
+                  and the buttons below stay put. */}
               <Show>
                 <Show.If isTrue={!!routeQuery.data}>
                   <RouteOptions />
@@ -81,6 +84,9 @@ export default function DestinationSheet() {
                 <Show.ElseIf isTrue={routeQuery.isError}>
                   <RouteError />
                 </Show.ElseIf>
+                <Show.Else>
+                  <RouteHint />
+                </Show.Else>
               </Show>
             </View>
 

@@ -21,7 +21,9 @@ export default function RouteOptionsLoading() {
 
   return (
     <Animated.View style={pulseStyle} accessibilityLabel="Finding routes">
-      <View className="flex-row gap-2">
+      {/* min-h-[72px]: same height as the hint, routes and error, so the
+          sheet doesn't resize. The cards stretch to fill it. */}
+      <View className="min-h-[72px] flex-row gap-2">
         {[0, 1].map((key) => (
           <View
             key={key}
