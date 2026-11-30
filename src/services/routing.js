@@ -15,13 +15,27 @@ const ALTERNATIVES = { target_count: 2, share_factor: 0.6, weight_factor: 1.6 };
 const TOO_LONG_FOR_ALTERNATIVES = 2004;
 
 async function request(profile, body) {
-  const response = await fetch(`${ORS_URL}/${profile}/geojson`, {
-    method: "POST",
-    headers: { Authorization: ORS_API_KEY, "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  let response;
+  try {
+    response = await fetch(`${ORS_URL}/${profile}/geojson`, {
+      method: "POST",
+      headers: {
+        Authorization: ORS_API_KEY,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+  } catch (error) {
+    // fetch itself failed: no connection, timeout. Marked so it can be retried.
+    error.isNetworkError = true;
+    throw error;
+  }
   return { ok: response.ok, data: await response.json() };
 }
+
+// True if the request never reached ORS (worth one more try). ORS's own
+// errors (no road nearby, bad key, quota used up) would fail the same again.
+export const isNetworkError = (error) => error?.isNetworkError === true;
 
 // Routes between two [lng, lat] points. `profile` is an ORS profile:
 // "driving-car", "cycling-regular", "foot-walking", ...

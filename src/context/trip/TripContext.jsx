@@ -6,7 +6,6 @@ import {
   useMemo,
   useState,
 } from "react";
-import { ToastAndroid } from "react-native";
 import { useSharedValue } from "react-native-reanimated";
 
 import { DEFAULT_CENTER } from "@/constants/map";
@@ -38,59 +37,56 @@ export function TripProvider({ children }) {
   // { name, address, lngLat } of where the user wants to go.
   const [destination, setDestination] = useState(null);
 
-  // Long-press on the map drops a pin there.
-  const dropPin = useCallback(([lng, lat]) => {
-    setDestination({
-      name: "Dropped pin",
-      address: `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
-      lngLat: [lng, lat],
-    });
-  }, []);
-
-  const clearDestination = useCallback(() => setDestination(null), []);
-
   // How the user travels: an ORS profile like "driving-car".
   const [mode, setMode] = useState(DEFAULT_TRAVEL_MODE);
   // 1 or 2 routes once Directions is tapped; one of them is chosen.
   const {
-    routes,
-    routeBounds,
+    routeQuery,
     selectedRoute,
     selectRoute,
-    routeLoading,
-    findRoute,
-  } = useRoute(destination, mode);
+    routesRequested,
+    requestRoutes,
+    clearRoutes,
+  } = useRoute({ destination, mode, locateUser });
 
-  // Find the routes from the user for `forMode`. The effect below fits them.
-  const loadRoutes = useCallback(
-    async (forMode) => {
-      const start = await locateUser();
-      if (!start) return;
-      try {
-        await findRoute(start, forMode);
-      } catch {
-        ToastAndroid.show("Couldn't find a route", ToastAndroid.SHORT);
-      }
+  // Long-press on the map drops a pin there; its routes wait for Directions.
+  const dropPin = useCallback(
+    ([lng, lat]) => {
+      clearRoutes();
+      setDestination({
+        name: "Dropped pin",
+        address: `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
+        lngLat: [lng, lat],
+      });
     },
-    [locateUser, findRoute],
+    [clearRoutes],
   );
 
-  const showDirections = useCallback(() => loadRoutes(mode), [loadRoutes, mode]);
+  const clearDestination = useCallback(() => {
+    clearRoutes();
+    setDestination(null);
+  }, [clearRoutes]);
 
-  // New mode: if routes are already on the map, get them for this mode too.
+  // Directions: routes from the user to the pin. The effect below fits them.
+  const showDirections = requestRoutes;
+
+  // New mode: the cache key changes, so its routes come from the cache or
+  // ORS on their own. If the user has moved far, routes start from there.
   const changeMode = useCallback(
     (nextMode) => {
       setMode(nextMode);
-      if (routes) loadRoutes(nextMode);
+      if (routesRequested) requestRoutes();
     },
-    [routes, loadRoutes],
+    [routesRequested, requestRoutes],
   );
 
   // The sheet's real height, measured by the sheet itself.
   const [sheetHeight, setSheetHeight] = useState(0);
 
-  // Show all routes above the sheet. Runs when new routes arrive and again
-  // when the sheet grows to fit their chips, so the fit uses its final height.
+  // Show all routes above the sheet. Runs when new routes arrive (fetched or
+  // from the cache) and again when the sheet grows to fit their cards, so
+  // the fit uses its final height.
+  const routeBounds = routeQuery.data?.bounds;
   useEffect(() => {
     if (routeBounds) fitRoute(routeBounds, sheetHeight);
   }, [routeBounds, sheetHeight, fitRoute]);
@@ -116,10 +112,9 @@ export function TripProvider({ children }) {
       // Routes
       mode,
       changeMode,
-      routes,
+      routeQuery, // TanStack state: data, isLoading, error, refetch, ...
       selectedRoute,
       selectRoute,
-      routeLoading,
       showDirections,
       // Sheet ↔ map buttons
       setSheetHeight,
@@ -138,10 +133,9 @@ export function TripProvider({ children }) {
       clearDestination,
       mode,
       changeMode,
-      routes,
+      routeQuery,
       selectedRoute,
       selectRoute,
-      routeLoading,
       showDirections,
       screenHeight,
       sheetTop,

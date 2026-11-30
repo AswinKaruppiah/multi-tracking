@@ -1,3 +1,5 @@
+import { queryOptions } from "@tanstack/react-query";
+
 import { ARCGIS_SATELLITE_STYLE_URL } from "@/constants/map";
 import { colors } from "@/styles/theme";
 
@@ -23,27 +25,22 @@ function fixStyle(style) {
   return { ...style, sources, layers: [background, ...style.layers] };
 }
 
-// One shared download per app run: started at app launch (root layout), so
-// it's usually done before the trip screen opens. The style file is free;
-// only map tiles count toward the ArcGIS quota.
-let stylePromise = null;
-let loadedStyle = null;
-
-export function loadSatelliteStyle() {
-  stylePromise ??= fetch(ARCGIS_SATELLITE_STYLE_URL)
-    .then((res) => res.json())
-    .then((body) => {
-      // A bad key comes back as { error: ... } with no sources.
-      if (!body.sources) throw new Error("No ArcGIS style");
-      loadedStyle = fixStyle(body);
-      return loadedStyle;
-    })
-    .catch((error) => {
-      stylePromise = null; // The next call tries again.
-      throw error;
-    });
-  return stylePromise;
+async function fetchSatelliteStyle() {
+  const res = await fetch(ARCGIS_SATELLITE_STYLE_URL);
+  const body = await res.json();
+  // A bad key comes back as { error: ... } with no sources.
+  if (!body.sources) throw new Error("No ArcGIS style");
+  return fixStyle(body);
 }
 
-// The style if it has already downloaded, else null.
-export const getLoadedSatelliteStyle = () => loadedStyle;
+// One download per app run, kept by TanStack Query: prefetched at app launch
+// (root layout), so it's usually ready before the trip screen opens. Callers
+// at the same time share one request. The style file is free; only map tiles
+// count toward the ArcGIS quota.
+export const satelliteStyleQuery = queryOptions({
+  queryKey: ["satelliteStyle"],
+  queryFn: fetchSatelliteStyle,
+  // The style never changes during a run: never refetch, never drop it.
+  staleTime: Infinity,
+  gcTime: Infinity,
+});

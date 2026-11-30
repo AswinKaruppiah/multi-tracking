@@ -6,6 +6,7 @@ import { Pressable, Text, View } from "react-native";
 import Show from "@/components/Show";
 import { TripPortalBridge, useTrip } from "@/context/trip/TripContext";
 
+import RouteError from "./RouteError";
 import RouteOptions from "./RouteOptions";
 import RouteOptionsLoading from "./RouteOptionsLoading";
 import TravelModePicker from "./TravelModePicker";
@@ -19,8 +20,7 @@ export default function DestinationSheet() {
   const {
     destination,
     clearDestination,
-    routes,
-    routeLoading,
+    routeQuery,
     showDirections,
     sheetTop,
     setSheetHeight,
@@ -46,7 +46,8 @@ export default function DestinationSheet() {
             // it) and reports its height (routes are fitted above it).
             animatedPosition={sheetTop}
             contentContainerProps={{
-              onLayout: (event) => setSheetHeight(event.nativeEvent.layout.height),
+              onLayout: (event) =>
+                setSheetHeight(event.nativeEvent.layout.height),
             }}
           >
             <BottomSheet.Title
@@ -65,19 +66,24 @@ export default function DestinationSheet() {
                 </BottomSheet.Description>
               </Show.If>
             </Show>
-  
+
             <View className="mt-6 gap-2">
               <TravelModePicker />
+              {/* TanStack's states, in order: routes (kept on screen during a
+                  background refresh), first load, failed. */}
               <Show>
-                <Show.If isTrue={routeLoading}>
-                  <RouteOptionsLoading />
-                </Show.If>
-                <Show.ElseIf isTrue={!!routes}>
+                <Show.If isTrue={!!routeQuery.data}>
                   <RouteOptions />
+                </Show.If>
+                <Show.ElseIf isTrue={routeQuery.isLoading}>
+                  <RouteOptionsLoading />
+                </Show.ElseIf>
+                <Show.ElseIf isTrue={routeQuery.isError}>
+                  <RouteError />
                 </Show.ElseIf>
               </Show>
             </View>
-  
+
             <View className="mt-7 flex-row gap-3">
               <Pressable
                 onPress={clearDestination}
@@ -89,13 +95,14 @@ export default function DestinationSheet() {
               </Pressable>
               <Pressable
                 onPress={showDirections}
-                disabled={routeLoading}
+                // Any request running (first load, refresh or retry).
+                disabled={routeQuery.isFetching}
                 className="h-12 flex-1 flex-row items-center justify-center gap-2 rounded-full bg-brand-black active:opacity-80"
               >
                 <Route size={18} color="#FFFFFF" strokeWidth={1.75} />
                 <Text className="font-helvetica text-base text-brand-white">
                   <Show>
-                    <Show.If isTrue={routeLoading}>Finding…</Show.If>
+                    <Show.If isTrue={routeQuery.isLoading}>Finding…</Show.If>
                     <Show.Else>Directions</Show.Else>
                   </Show>
                 </Text>

@@ -7,7 +7,9 @@ import { formatDistance, formatDuration } from "@/utils/format";
 // The routes side by side, colored like their lines on the map: the chosen
 // one blue, the others gray. Tap one to choose it. The first is ORS's best.
 export default function RouteOptions() {
-  const { routes, selectedRoute, selectRoute } = useTrip();
+  const { routeQuery, selectedRoute, selectRoute } = useTrip();
+  // Only shown once routes have arrived, so data is always there.
+  const { routes } = routeQuery.data;
 
   return (
     <View className="flex-row gap-2">
@@ -57,4 +59,3 @@ export default function RouteOptions() {
     </View>
   );
 }
-

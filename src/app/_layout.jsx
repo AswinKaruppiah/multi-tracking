@@ -1,4 +1,5 @@
 import '@/styles/global.css';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -9,7 +10,8 @@ import { SafeAreaListener } from 'react-native-safe-area-context';
 import { Uniwind } from 'uniwind';
 
 import { LocationProvider } from '@/context/location/LocationContext';
-import { loadSatelliteStyle } from '@/services/satelliteStyle';
+import { queryClient } from '@/services/queryClient';
+import { satelliteStyleQuery } from '@/services/satelliteStyle';
 import { fonts } from '@/styles/fonts';
 import { colors } from '@/styles/theme';
 
@@ -17,8 +19,9 @@ SplashScreen.preventAutoHideAsync();
 // Light theme only — HeroUI reads its colors from the Uniwind theme.
 Uniwind.setTheme('light');
 // Start downloading the satellite map style now, so the trip screen rarely
-// waits for it. Errors are handled there (it retries and shows them).
-loadSatelliteStyle().catch(() => {});
+// waits for it. Errors are handled there (it retries and shows them);
+// prefetchQuery never throws.
+queryClient.prefetchQuery(satelliteStyleQuery);
 
 // Hides HeroUI's "Styling Principles" info log on every app start.
 const heroUIConfig = { devInfo: { stylingPrinciples: false } };
@@ -44,14 +47,17 @@ export default function RootLayout() {
         onChange={({ insets }) => Uniwind.updateInsets(insets)}
       >
         <HeroUINativeProvider config={heroUIConfig}>
-          <LocationProvider>
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                contentStyle: { backgroundColor: colors.brand.gray },
-              }}
-            />
-          </LocationProvider>
+          {/* Caches API results (routes) for every screen. */}
+          <QueryClientProvider client={queryClient}>
+            <LocationProvider>
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: colors.brand.gray },
+                }}
+              />
+            </LocationProvider>
+          </QueryClientProvider>
         </HeroUINativeProvider>
       </SafeAreaListener>
     </GestureHandlerRootView>

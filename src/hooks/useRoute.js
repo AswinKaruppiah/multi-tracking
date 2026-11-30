@@ -1,55 +1,85 @@
-import { useCallback, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useCallback, useMemo, useState } from "react";
 
-import { fetchRoutes } from "@/services/routing";
+import { fetchRoutes, isNetworkError } from "@/services/routing";
+import { distanceMeters } from "@/utils/geo";
 
-// Road routes to `destination` for the travel `mode`. Each answer remembers
-// which destination and mode it's for, so routes for an old pin or another
-// mode are never shown — no manual resetting needed.
-export default function useRoute(destination, mode) {
-  // { to, mode, routes, bounds, selected } — `selected` is the chosen route.
-  const [answer, setAnswer] = useState(null);
-  const [loadingFor, setLoadingFor] = useState(null);
+// Moved less than this since the last routes: reuse them from the cache.
+const REFETCH_AFTER_METERS = 100;
 
-  // Fetch routes from `start` ([lng, lat]) for `forMode` and return them.
-  // Throws if it fails. The first (best) route starts out chosen.
-  const findRoute = useCallback(
-    async (start, forMode) => {
-      const to = destination;
-      // Each request gets its own object, so a request can tell whether it
-      // is still the newest one — even for the same pin and mode.
-      const request = { to, mode: forMode };
-      setLoadingFor(request);
-      try {
-        const result = await fetchRoutes(start, to.lngLat, forMode);
-        setAnswer({ to, mode: forMode, ...result, selected: 0 });
-        return result;
-      } finally {
-        // Only clear if a newer request hasn't started meanwhile.
-        setLoadingFor((current) => (current === request ? null : current));
-      }
-    },
-    [destination],
+// Road routes from the user to `destination` for the travel `mode`, through
+// TanStack Query. Each result is cached under its pin, mode and start point,
+// so switching back to a mode already loaded shows it instantly, no ORS call
+// (cache times are in services/queryClient.js).
+//
+// `routeQuery` is TanStack's own state, used as is by the screen:
+//   data          { routes, bounds } — routes are { geometry, distance, duration }
+//   isLoading     first load for this pin + mode (nothing to show yet)
+//   isRefetching  refreshing in the background (old routes still shown)
+//   isFetching    either of the two above
+//   isError/error the last try failed (after its retry)
+//   refetch()     try again
+export default function useRoute({ destination, mode, locateUser }) {
+  // Where the routes start: saved when Directions is tapped, so live GPS
+  // updates don't change the cache key every second. Null = not asked yet.
+  const [routeStart, setRouteStart] = useState(null);
+
+  const query = useQuery({
+    queryKey: ["routes", destination?.lngLat, mode, routeStart],
+    queryFn: () => fetchRoutes(routeStart, destination.lngLat, mode),
+    // Only once Directions has been tapped for this pin.
+    enabled: destination !== null && routeStart !== null,
+    // One more try only if the request never reached ORS.
+    retry: (failureCount, error) => failureCount < 1 && isNetworkError(error),
+  });
+
+  // Only the fields the screen uses, in a stable object: the trip context
+  // re-renders on every GPS update, and a new object each time would
+  // re-render the whole screen with it.
+  const { data, error, isLoading, isRefetching, isFetching, isError, refetch } =
+    query;
+  const routeQuery = useMemo(
+    () => ({
+      data,
+      error,
+      isLoading,
+      isRefetching,
+      isFetching,
+      isError,
+      refetch,
+    }),
+    [data, error, isLoading, isRefetching, isFetching, isError, refetch],
   );
 
+  // Ask for routes from where the user is now. If they're still near the
+  // saved start, keep it, so the cache key (and cached routes) stay the same.
+  const requestRoutes = useCallback(async () => {
+    const now = await locateUser();
+    if (!now) return;
+    setRouteStart((start) =>
+      start && distanceMeters(start, now) < REFETCH_AFTER_METERS ? start : now,
+    );
+  }, [locateUser]);
+
+  // New or cleared pin: no routes until Directions is tapped again.
+  const clearRoutes = useCallback(() => setRouteStart(null), []);
+
+  // The chosen route, remembered with the result it belongs to: any other
+  // result (new mode, new pin, a refresh) starts on its best route, index 0.
+  const [selection, setSelection] = useState(null);
   const selectRoute = useCallback(
-    (index) => setAnswer((current) => ({ ...current, selected: index })),
-    [],
+    (index) => setSelection({ data, index }),
+    [data],
   );
-
-  const current =
-    answer?.to === destination && answer?.mode === mode ? answer : null;
 
   return {
-    routes: current?.routes ?? null,
-    // [west, south, east, north] around all the routes.
-    routeBounds: current?.bounds ?? null,
-    selectedRoute: current?.selected ?? 0,
+    routeQuery,
+    // `selection &&` first: with no routes yet, `data` and `selection?.data`
+    // are both undefined, which would match and read null.index.
+    selectedRoute: selection && selection.data === data ? selection.index : 0,
     selectRoute,
-    // Loading only counts for the pin and mode on screen now.
-    routeLoading:
-      destination !== null &&
-      loadingFor?.to === destination &&
-      loadingFor?.mode === mode,
-    findRoute,
+    routesRequested: routeStart !== null,
+    requestRoutes,
+    clearRoutes,
   };
 }

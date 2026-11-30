@@ -20,7 +20,7 @@ export default function TripMap() {
     cameraRef,
     initialCenter,
     destination,
-    routes,
+    routeQuery,
     selectedRoute,
     satellite,
     dropPin,
@@ -73,8 +73,11 @@ export default function TripMap() {
 
         {/* `?.`: Show.If builds its children even when false. */}
         <Show>
-          <Show.If isTrue={!!routes}>
-            <RouteLine routes={routes} selected={selectedRoute} />
+          <Show.If isTrue={!!routeQuery.data}>
+            <RouteLine
+              routes={routeQuery.data?.routes}
+              selected={selectedRoute}
+            />
           </Show.If>
         </Show>
         <Show>
