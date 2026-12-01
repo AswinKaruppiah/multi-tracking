@@ -1,11 +1,19 @@
 import { useCallback, useRef } from "react";
+import { useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-// What the trip map's camera does: centre on the user, and fit a route on
-// screen. It never moves on its own.
+// Closer than the normal 17 while following, to see the road around the user.
+const FOLLOW_ZOOM = 18;
+// One GPS update's worth, so each move ends as the next fix arrives and the
+// camera glides on with the dot instead of stopping and starting.
+const FOLLOW_DURATION = 1000;
+
+// What the trip map's camera does: centre on the user, fit a route on
+// screen, and follow the user during a started trip.
 export default function useTripCamera({ locateUser }) {
   const cameraRef = useRef(null);
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
 
   // Centre and zoom on the user once. Checks first that permission is still
   // given and the phone's location is on.
@@ -27,11 +35,36 @@ export default function useTripCamera({ locateUser }) {
           left: 50,
           right: 80,
         },
+        // North up again, e.g. after a trip turned the map.
+        bearing: 0,
         duration: 800,
       });
     },
     [insets],
   );
 
-  return { cameraRef, centerOnUser, fitRoute };
+  // One step of following: move to the user and, when `course` is given,
+  // turn the map so the way they travel points up the screen. The big top
+  // padding puts the user low, just above the sheet, with the road ahead
+  // filling the screen.
+  const followUser = useCallback(
+    (lngLat, course, sheetHeight) => {
+      cameraRef.current?.easeTo({
+        center: lngLat,
+        zoom: FOLLOW_ZOOM,
+        ...(course != null && { bearing: course }),
+        padding: {
+          top: windowHeight * 0.4,
+          bottom: sheetHeight + 50,
+          left: 0,
+          right: 0,
+        },
+        duration: FOLLOW_DURATION,
+        easing: "linear",
+      });
+    },
+    [windowHeight],
+  );
+
+  return { cameraRef, centerOnUser, fitRoute, followUser };
 }

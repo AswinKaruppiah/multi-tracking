@@ -20,8 +20,10 @@ const TripContext = createContext(null);
 // sheet. Lives only while the trip screen is open, so it starts fresh each
 // time. Read it with useTrip().
 export function TripProvider({ children }) {
-  const { userLngLat, locateUser, watchUser } = useUserLocation();
-  const { cameraRef, centerOnUser, fitRoute } = useTripCamera({ locateUser });
+  const { userLngLat, userCourse, locateUser, watchUser } = useUserLocation();
+  const { cameraRef, centerOnUser, fitRoute, followUser } = useTripCamera({
+    locateUser,
+  });
 
   // Live location while this screen is open; GPS stops when it closes.
   useEffect(() => watchUser(), [watchUser]);
@@ -51,8 +53,15 @@ export function TripProvider({ children }) {
 
   // True once Start is tapped; a new or cleared pin ends it.
   const [started, setStarted] = useState(false);
-  const startTrip = useCallback(() => setStarted(true), []);
+  // During a trip the camera follows the user, until they move the map
+  // themselves; the locate button turns it back on.
+  const [following, setFollowing] = useState(false);
+  const startTrip = useCallback(() => {
+    setStarted(true);
+    setFollowing(true);
+  }, []);
   const stopTrip = useCallback(() => setStarted(false), []);
+  const pauseFollow = useCallback(() => setFollowing(false), []);
 
   // Long-press on the map drops a pin there; its routes wait for Directions.
   const dropPin = useCallback(
@@ -98,11 +107,36 @@ export function TripProvider({ children }) {
 
   // Show all routes above the sheet. Runs when new routes arrive (fetched or
   // from the cache) and again when the sheet grows to fit their cards, so
-  // the fit uses its final height.
+  // the fit uses its final height. Not during a trip (the camera follows the
+  // user then); Stop runs it again.
   const routeBounds = routeQuery.data?.bounds;
   useEffect(() => {
-    if (routeBounds) fitRoute(routeBounds, sheetHeight);
-  }, [routeBounds, sheetHeight, fitRoute]);
+    if (routeBounds && !started) fitRoute(routeBounds, sheetHeight);
+  }, [routeBounds, sheetHeight, started, fitRoute]);
+
+  // Follow the user on each GPS update. Vehicles turn the map with their
+  // direction of travel; walkers keep the map as it is (their cone shows
+  // which way the phone faces).
+  const turnWithTravel = mode !== "foot-walking";
+  useEffect(() => {
+    if (!started || !following || !userLngLat) return;
+    followUser(userLngLat, turnWithTravel ? userCourse : null, sheetHeight);
+  }, [
+    started,
+    following,
+    userLngLat,
+    userCourse,
+    turnWithTravel,
+    sheetHeight,
+    followUser,
+  ]);
+
+  // The locate button: during a trip it goes back to following, otherwise it
+  // centres on the user once.
+  const locate = useCallback(() => {
+    if (started) setFollowing(true);
+    else centerOnUser();
+  }, [started, centerOnUser]);
 
   // The sheet writes its top edge here on every frame; with the screen height,
   // the map buttons work out how far to lift to stay above it.
@@ -117,7 +151,8 @@ export function TripProvider({ children }) {
       satellite,
       toggleSatellite,
       showStreetMap,
-      centerOnUser,
+      centerOnUser: locate,
+      pauseFollow,
       // Destination
       destination,
       dropPin,
@@ -145,7 +180,8 @@ export function TripProvider({ children }) {
       satellite,
       toggleSatellite,
       showStreetMap,
-      centerOnUser,
+      locate,
+      pauseFollow,
       destination,
       dropPin,
       clearDestination,

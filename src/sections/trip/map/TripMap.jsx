@@ -27,6 +27,7 @@ export default function TripMap() {
     showStreetMap,
     started,
     mode,
+    pauseFollow,
   } = useTrip();
 
   // After Start, vehicles get the GPS-direction arrow; walkers keep the
@@ -51,6 +52,16 @@ export default function TripMap() {
     [bearing],
   );
 
+  // The user dragging, pinching or turning the map stops the trip camera
+  // following them, so they can look around. Camera moves made by the app
+  // don't count.
+  const handleRegionWillChange = useCallback(
+    (event) => {
+      if (event.nativeEvent.userInteraction) pauseFollow();
+    },
+    [pauseFollow],
+  );
+
   // Holding a finger on the map picks that spot as the destination.
   const handleLongPress = useCallback(
     (event) => dropPin(event.nativeEvent.lngLat),
@@ -69,6 +80,7 @@ export default function TripMap() {
         compass={false}
         attribution={false}
         onLongPress={handleLongPress}
+        onRegionWillChange={handleRegionWillChange}
         onRegionIsChanging={handleRegionChange}
         onRegionDidChange={handleRegionChange}
       >

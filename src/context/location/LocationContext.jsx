@@ -3,10 +3,15 @@ import { useToast } from "heroui-native";
 import { createContext, useCallback, useMemo, useState } from "react";
 import { Linking, Platform, ToastAndroid } from "react-native";
 
+import { bearingDegrees, distanceMeters } from "@/utils/geo";
+
 export const LocationContext = createContext(null);
 
 // Below this speed (m/s, ~5 km/h) GPS direction isn't reliable.
 const MIN_COURSE_SPEED = 1.4;
+// Slower than that, the direction is taken from the user's own movement once
+// they've gone this far — well past the few meters GPS wanders when still.
+const COURSE_FROM_MOVE_METERS = 10;
 
 // Holds the user's location for the whole app, so every screen shares it.
 // Asks for location only when locateUser is called (e.g. on "Start Trip").
@@ -26,6 +31,9 @@ export function LocationProvider({ children }) {
   const watchUser = useCallback(() => {
     let subscription = null;
     let stopped = false;
+    // Where the user was when the direction was last set; slow movement is
+    // measured from here.
+    let anchor = null;
 
     Location.watchPositionAsync(
       // Real-time: a new fix about every second, or after moving 1 m.
@@ -35,10 +43,20 @@ export function LocationProvider({ children }) {
         distanceInterval: 1,
       },
       ({ coords }) => {
-        setUserLngLat([coords.longitude, coords.latitude]);
+        const here = [coords.longitude, coords.latitude];
+        setUserLngLat(here);
         // speed / heading are null or -1 when the phone doesn't know them.
         if (coords.speed >= MIN_COURSE_SPEED && coords.heading >= 0) {
+          // Fast enough: the phone's own direction is good.
           setUserCourse(coords.heading);
+          anchor = here;
+        } else if (!anchor) {
+          anchor = here;
+        } else if (distanceMeters(anchor, here) >= COURSE_FROM_MOVE_METERS) {
+          // Slow, but moved far enough: point from where they were to here.
+          // Standing still never gets here, so the last direction stays.
+          setUserCourse(bearingDegrees(anchor, here));
+          anchor = here;
         }
       },
     )
