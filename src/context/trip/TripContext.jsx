@@ -52,6 +52,7 @@ export function TripProvider({ children }) {
   // True once Start is tapped; a new or cleared pin ends it.
   const [started, setStarted] = useState(false);
   const startTrip = useCallback(() => setStarted(true), []);
+  const stopTrip = useCallback(() => setStarted(false), []);
 
   // Long-press on the map drops a pin there; its routes wait for Directions.
   const dropPin = useCallback(
@@ -72,6 +73,12 @@ export function TripProvider({ children }) {
     setStarted(false);
     setDestination(null);
   }, [clearRoutes]);
+
+  // The Clear button undoes one step per tap: the routes first, then the pin.
+  const clearStep = useCallback(() => {
+    if (routesRequested) clearRoutes();
+    else clearDestination();
+  }, [routesRequested, clearRoutes, clearDestination]);
 
   // Directions: routes from the user to the pin. The effect below fits them.
   const showDirections = requestRoutes;
@@ -115,6 +122,7 @@ export function TripProvider({ children }) {
       destination,
       dropPin,
       clearDestination,
+      clearStep,
       // Routes
       mode,
       changeMode,
@@ -125,6 +133,7 @@ export function TripProvider({ children }) {
       // Trip
       started,
       startTrip,
+      stopTrip,
       // Sheet ↔ map buttons
       setSheetHeight,
       screenHeight,
@@ -140,6 +149,7 @@ export function TripProvider({ children }) {
       destination,
       dropPin,
       clearDestination,
+      clearStep,
       mode,
       changeMode,
       routeQuery,
@@ -148,6 +158,7 @@ export function TripProvider({ children }) {
       showDirections,
       started,
       startTrip,
+      stopTrip,
       screenHeight,
       sheetTop,
     ],
