@@ -14,7 +14,7 @@ import TravelModePicker from "./TravelModePicker";
 import TripSummary from "./TripSummary";
 
 // Bottom sheet for the chosen destination. Opens when a pin is dropped;
-// swiping it down or tapping Clear removes the pin. Pick how to travel, then
+// tapping Clear removes the pin. Pick how to travel, then
 // Directions draws the routes from the user to here, listed below the modes.
 // No overlay, so the map behind stays usable.
 export default function DestinationSheet() {
@@ -47,6 +47,8 @@ export default function DestinationSheet() {
         <TripPortalBridge value={trip}>
           <BottomSheet.Content
             backgroundClassName="bg-brand-white"
+            // No swipe-to-close; the Clear button removes the pin.
+            enablePanDownToClose={false}
             // The sheet writes its top edge here every frame (map buttons follow
             // it) and reports its height (routes are fitted above it).
             animatedPosition={sheetTop}

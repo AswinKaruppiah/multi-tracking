@@ -51,7 +51,7 @@ export function TripProvider({ children }) {
     clearRoutes,
   } = useRoute({ destination, mode, locateUser });
 
-  // True once Start is tapped; a new or cleared pin ends it.
+  // True once Start is tapped; Stop or a cleared pin ends it.
   const [started, setStarted] = useState(false);
   // During a trip the camera follows the user, until they move the map
   // themselves; the locate button turns it back on.
@@ -64,17 +64,18 @@ export function TripProvider({ children }) {
   const pauseFollow = useCallback(() => setFollowing(false), []);
 
   // Long-press on the map drops a pin there; its routes wait for Directions.
+  // During a trip the pin is locked; tap Stop first.
   const dropPin = useCallback(
     ([lng, lat]) => {
+      if (started) return;
       clearRoutes();
-      setStarted(false);
       setDestination({
         name: "Dropped pin",
         address: `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
         lngLat: [lng, lat],
       });
     },
-    [clearRoutes],
+    [started, clearRoutes],
   );
 
   const clearDestination = useCallback(() => {
