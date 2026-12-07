@@ -11,6 +11,7 @@ import { useSharedValue } from "react-native-reanimated";
 import { DEFAULT_CENTER } from "@/constants/map";
 import { DEFAULT_TRAVEL_MODE } from "@/constants/travelModes";
 import useRoute from "@/hooks/useRoute";
+import useRouteProgress from "@/hooks/useRouteProgress";
 import useTripCamera from "@/hooks/useTripCamera";
 import useUserLocation from "@/hooks/useUserLocation";
 
@@ -41,6 +42,10 @@ export function TripProvider({ children }) {
 
   // How the user travels: an ORS profile like "driving-car".
   const [mode, setMode] = useState(DEFAULT_TRAVEL_MODE);
+
+  // True once Start is tapped; Stop or a cleared pin ends it.
+  const [started, setStarted] = useState(false);
+
   // 1 or 2 routes once Directions is tapped; one of them is chosen.
   const {
     routeQuery,
@@ -49,10 +54,8 @@ export function TripProvider({ children }) {
     routesRequested,
     requestRoutes,
     clearRoutes,
-  } = useRoute({ destination, mode, locateUser });
-
-  // True once Start is tapped; Stop or a cleared pin ends it.
-  const [started, setStarted] = useState(false);
+    reroute,
+  } = useRoute({ destination, mode, locateUser, started });
   // During a trip the camera follows the user, until they move the map
   // themselves; the locate button turns it back on.
   const [following, setFollowing] = useState(false);
@@ -62,6 +65,15 @@ export function TripProvider({ children }) {
   }, []);
   const stopTrip = useCallback(() => setStarted(false), []);
   const pauseFollow = useCallback(() => setFollowing(false), []);
+
+  // Distance and time left during the trip, live from GPS; going off the
+  // route asks ORS for a new one.
+  const remaining = useRouteProgress({
+    route: routeQuery.data?.routes[selectedRoute],
+    userLngLat,
+    started,
+    reroute,
+  });
 
   // Long-press on the map drops a pin there; its routes wait for Directions.
   // During a trip the pin is locked; tap Stop first.
@@ -170,6 +182,7 @@ export function TripProvider({ children }) {
       started,
       startTrip,
       stopTrip,
+      remaining, // { distance, duration } left, or null
       // Sheet ↔ map buttons
       setSheetHeight,
       screenHeight,
@@ -196,6 +209,7 @@ export function TripProvider({ children }) {
       started,
       startTrip,
       stopTrip,
+      remaining,
       screenHeight,
       sheetTop,
     ],

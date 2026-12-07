@@ -13,13 +13,14 @@ const REFETCH_AFTER_METERS = 100;
 // (cache times are in services/queryClient.js).
 //
 // `routeQuery` is TanStack's own state, used as is by the screen:
-//   data          { routes, bounds } — routes are { geometry, distance, duration }
+//   data          { routes, bounds } — routes are
+//                 { geometry, distance, duration, steps }
 //   isLoading     first load for this pin + mode (nothing to show yet)
 //   isRefetching  refreshing in the background (old routes still shown)
 //   isFetching    either of the two above
 //   isError/error the last try failed (after its retry)
 //   refetch()     try again
-export default function useRoute({ destination, mode, locateUser }) {
+export default function useRoute({ destination, mode, locateUser, started }) {
   // Where the routes start: saved when Directions is tapped, so live GPS
   // updates don't change the cache key every second. Null = not asked yet.
   const [routeStart, setRouteStart] = useState(null);
@@ -31,6 +32,8 @@ export default function useRoute({ destination, mode, locateUser }) {
     enabled: destination !== null && routeStart !== null,
     // One more try only if the request never reached ORS.
     retry: (failureCount, error) => failureCount < 1 && isNetworkError(error),
+    // During a trip (a reroute loading), keep the old route on screen.
+    placeholderData: (previous) => (started ? previous : undefined),
   });
 
   // Only the fields the screen uses, in a stable object: the trip context
@@ -88,6 +91,9 @@ export default function useRoute({ destination, mode, locateUser }) {
   // New or cleared pin: no routes until Directions is tapped again.
   const clearRoutes = useCallback(() => setRouteStart(null), []);
 
+  // Off the route during a trip: new routes from `from` ([lng, lat]).
+  const reroute = setRouteStart;
+
   // The chosen route, remembered with the result it belongs to: any other
   // result (new mode, new pin, a refresh) starts on its best route, index 0.
   const [selection, setSelection] = useState(null);
@@ -105,5 +111,6 @@ export default function useRoute({ destination, mode, locateUser }) {
     routesRequested: routeStart !== null,
     requestRoutes,
     clearRoutes,
+    reroute,
   };
 }

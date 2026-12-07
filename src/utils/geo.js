@@ -13,6 +13,78 @@ export function distanceMeters([lng1, lat1], [lng2, lat2]) {
   return 2 * EARTH_RADIUS_METERS * Math.asin(Math.sqrt(a));
 }
 
+// Distance along a line of [lng, lat] points, from its start to each point.
+export function cumulativeDistances(line) {
+  const cumulative = [0];
+  for (let i = 1; i < line.length; i++) {
+    cumulative.push(cumulative[i - 1] + distanceMeters(line[i - 1], line[i]));
+  }
+  return cumulative;
+}
+
+// The closest spot on `line` to `point`. Searches forward only, from piece
+// `fromIndex` up to `lookAhead` meters along the line, so a road that loops
+// back near itself can't pull the snap onto a later part of the route.
+// `cumulative` is cumulativeDistances(line).
+// Returns { index (piece of the line), along (meters from the start),
+// offset (meters from the line) }, or null for a line with under 2 points.
+export function snapToRoute(point, line, cumulative, fromIndex, lookAhead) {
+  // Flat x/y in meters around `point`; plenty exact over a few kilometres.
+  const [lng0, lat0] = point;
+  const metersPerDegree = toRadians(1) * EARTH_RADIUS_METERS;
+  const kx = metersPerDegree * Math.cos(toRadians(lat0));
+  const toXY = ([lng, lat]) => [
+    (lng - lng0) * kx,
+    (lat - lat0) * metersPerDegree,
+  ];
+
+  let best = null;
+  const limit = cumulative[fromIndex] + lookAhead;
+  for (let i = fromIndex; i < line.length - 1; i++) {
+    if (i > fromIndex && cumulative[i] > limit) break;
+    const [ax, ay] = toXY(line[i]);
+    const [bx, by] = toXY(line[i + 1]);
+    const dx = bx - ax;
+    const dy = by - ay;
+    const lengthSquared = dx * dx + dy * dy;
+    // How far along this piece the closest spot is, 0..1.
+    const t = lengthSquared
+      ? Math.min(1, Math.max(0, -(ax * dx + ay * dy) / lengthSquared))
+      : 0;
+    const offset = Math.hypot(ax + t * dx, ay + t * dy);
+    if (!best || offset < best.offset) {
+      const pieceLength = cumulative[i + 1] - cumulative[i];
+      best = { index: i, along: cumulative[i] + t * pieceLength, offset };
+    }
+  }
+  return best;
+}
+
+// Distance (m) and time (s) left on `route` from `along` meters into it.
+// Time: the rest of the current ORS step plus every later step, so slow and
+// fast parts of the road keep their own pace. Both are scaled to ORS's own
+// totals, so at the start they match what the route cards showed.
+export function remainingOnRoute(along, cumulative, route) {
+  const length = cumulative[cumulative.length - 1];
+  if (!length) return { distance: 0, duration: 0 };
+  const fractionLeft = Math.max(0, length - along) / length;
+
+  let duration = 0;
+  if (route.steps?.length) {
+    for (const step of route.steps) {
+      const start = cumulative[step.wayPoints[0]];
+      const end = cumulative[step.wayPoints[1]];
+      if (end <= along) continue; // already passed
+      if (start >= along) duration += step.duration;
+      else duration += (step.duration * (end - along)) / (end - start);
+    }
+  } else {
+    duration = route.duration * fractionLeft;
+  }
+
+  return { distance: route.distance * fractionLeft, duration };
+}
+
 // Direction from one [lng, lat] point to another, in degrees from north
 // (0 = north, 90 = east).
 export function bearingDegrees([lng1, lat1], [lng2, lat2]) {

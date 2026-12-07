@@ -4,12 +4,14 @@ import { Pressable, Text, View } from "react-native";
 import { useTrip } from "@/context/trip/TripContext";
 import { formatDistance, formatDuration } from "@/utils/format";
 
-// What the sheet shows once the trip is started: the chosen route's time and
-// distance, with Stop beside them.
+// What the sheet shows once the trip is started: the time and distance left
+// (live from GPS; the route's full numbers until the first fix), with Stop
+// beside them.
 export default function TripSummary() {
-  const { routeQuery, selectedRoute, stopTrip } = useTrip();
+  const { routeQuery, selectedRoute, remaining, stopTrip } = useTrip();
   const route = routeQuery.data?.routes[selectedRoute];
   if (!route) return null;
+  const { distance, duration } = remaining ?? route;
 
   return (
     <View className="flex-row items-center gap-4">
@@ -18,7 +20,7 @@ export default function TripSummary() {
           numberOfLines={1}
           className="font-helvetica-medium text-2xl leading-7 text-brand-black"
         >
-          {formatDuration(route.duration)}
+          {formatDuration(duration)}
         </Text>
         <View className="flex-row items-center gap-1.5">
           <Route size={14} color="rgba(0,0,0,0.45)" strokeWidth={1.75} />
@@ -26,7 +28,7 @@ export default function TripSummary() {
             numberOfLines={1}
             className="font-helvetica text-sm text-black/50"
           >
-            {formatDistance(route.distance)}
+            {formatDistance(distance)}
           </Text>
         </View>
       </View>

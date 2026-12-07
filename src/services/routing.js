@@ -40,7 +40,8 @@ export const isNetworkError = (error) => error?.isNetworkError === true;
 // Routes between two [lng, lat] points. `profile` is an ORS profile:
 // "driving-car", "cycling-regular", "foot-walking", ...
 // Resolves to { routes, bounds }, or throws. The first route is ORS's best;
-// each is { geometry, distance (m), duration (s) }. `bounds` covers them all.
+// each is { geometry, distance (m), duration (s), steps }. `bounds` covers
+// them all.
 export async function fetchRoutes(start, end, profile = "driving-car") {
   const coordinates = [start, end];
   let { ok, data } = await request(profile, {
@@ -63,6 +64,15 @@ export async function fetchRoutes(start, end, profile = "driving-car") {
       geometry: feature.geometry, // GeoJSON LineString
       distance: feature.properties.summary.distance,
       duration: feature.properties.summary.duration,
+      // ORS sends these by default (instructions: true). Each step covers
+      // geometry points wayPoints[0]..wayPoints[1]; used for the time left.
+      steps: (feature.properties.segments ?? []).flatMap((segment) =>
+        segment.steps.map((step) => ({
+          distance: step.distance,
+          duration: step.duration,
+          wayPoints: step.way_points,
+        })),
+      ),
     })),
     bounds: data.bbox, // [west, south, east, north]
   };
