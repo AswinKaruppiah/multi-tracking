@@ -1,6 +1,7 @@
 import {
   CircleCheck,
   CircleStop,
+  Gauge,
   MapPinCheck,
   Route,
 } from "lucide-react-native";
@@ -8,14 +9,15 @@ import { Pressable, Text, View } from "react-native";
 
 import Show from "@/components/Show";
 import { useTrip } from "@/context/trip/TripContext";
-import { formatDistance, formatDuration } from "@/utils/format";
+import { formatDistance, formatDuration, formatSpeed } from "@/utils/format";
 
 // What the sheet shows once the trip is started: the time and distance left
-// (live from GPS; the route's full numbers until the first fix), with Stop
-// beside them. Once the user reaches the destination: "You&rsquo;ve arrived" and
+// (live from GPS; the route's full numbers until the first fix) and the
+// current speed, with Stop beside them. Once the user reaches the destination: "You&rsquo;ve arrived" and
 // End trip instead — the trip only ends when they tap it.
 export default function TripSummary() {
-  const { routeQuery, selectedRoute, remaining, arrived, stopTrip } = useTrip();
+  const { routeQuery, selectedRoute, remaining, speed, arrived, stopTrip } =
+    useTrip();
   const route = routeQuery.data?.routes[selectedRoute];
   if (!route) return null;
 
@@ -25,13 +27,13 @@ export default function TripSummary() {
         <Arrived onEnd={stopTrip} />
       </Show.If>
       <Show.Else>
-        <Remaining {...(remaining ?? route)} onStop={stopTrip} />
+        <Remaining {...(remaining ?? route)} speed={speed} onStop={stopTrip} />
       </Show.Else>
     </Show>
   );
 }
 
-function Remaining({ distance, duration, onStop }) {
+function Remaining({ distance, duration, speed, onStop }) {
   return (
     <View className="flex-row items-center gap-4">
       <View className="flex-1 gap-1">
@@ -49,6 +51,19 @@ function Remaining({ distance, duration, onStop }) {
           >
             {formatDistance(distance)}
           </Text>
+          {/* Hidden when the phone doesn't report a speed. */}
+          <Show>
+            <Show.If isTrue={speed != null}>
+              <Text className="font-helvetica text-sm text-black/30">·</Text>
+              <Gauge size={14} color="rgba(0,0,0,0.45)" strokeWidth={1.75} />
+              <Text
+                numberOfLines={1}
+                className="font-helvetica text-sm text-black/50"
+              >
+                {speed != null && formatSpeed(speed)}
+              </Text>
+            </Show.If>
+          </Show>
         </View>
       </View>
       <Pressable

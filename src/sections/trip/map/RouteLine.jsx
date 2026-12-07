@@ -1,5 +1,5 @@
 import { GeoJSONSource, Layer } from "@maplibre/maplibre-react-native";
-import { memo } from "react";
+import { memo, useMemo } from "react";
 
 import Show from "@/components/Show";
 
@@ -8,13 +8,24 @@ const LINE_LAYOUT = { "line-cap": "round", "line-join": "round" };
 // The routes on the map: the chosen one in blue with a darker outline, the
 // other (if ORS found one) in gray underneath, like Google Maps.
 // `routes` are { geometry } from the routing service — 1 or 2 of them.
-function RouteLine({ routes, selected }) {
+// During a trip (`started`) only the chosen one shows, and only `ahead` of
+// the user ([lng, lat] points), so the part already travelled disappears.
+function RouteLine({ routes, selected, started, ahead }) {
   // We ask ORS for at most 2 routes, so there's at most one other route.
-  const other = routes.find((_, index) => index !== selected);
+  const other = started
+    ? undefined
+    : routes.find((_, index) => index !== selected);
+
+  const fullLine = routes[selected].geometry;
+  const line = useMemo(
+    () =>
+      started && ahead ? { type: "LineString", coordinates: ahead } : fullLine,
+    [started, ahead, fullLine],
+  );
 
   return (
     <>
-      <GeoJSONSource id="route" data={routes[selected].geometry}>
+      <GeoJSONSource id="route" data={line}>
         <Layer
           id="route-outline"
           type="line"

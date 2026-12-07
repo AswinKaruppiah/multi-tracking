@@ -22,7 +22,8 @@ const TripContext = createContext(null);
 // sheet. Lives only while the trip screen is open, so it starts fresh each
 // time. Read it with useTrip().
 export function TripProvider({ children }) {
-  const { userLngLat, userCourse, locateUser, watchUser } = useUserLocation();
+  const { userLngLat, userCourse, userSpeed, locateUser, watchUser } =
+    useUserLocation();
   const { cameraRef, centerOnUser, fitRoute, showPin, followUser } =
     useTripCamera({
       locateUser,
@@ -68,12 +69,14 @@ export function TripProvider({ children }) {
   const stopTrip = useCallback(() => setStarted(false), []);
   const pauseFollow = useCallback(() => setFollowing(false), []);
 
-  // Distance and time left during the trip, live from GPS; going off the
-  // route asks ORS for a new one.
+  // Distance and time left during the trip, live from GPS, the part of the
+  // route still ahead, and the user's spot on it; going off the route asks
+  // ORS for a new one.
   const route = routeQuery.data?.routes[selectedRoute];
-  const remaining = useRouteProgress({
+  const { remaining, ahead, onRouteLngLat } = useRouteProgress({
     route,
     userLngLat,
+    userCourse,
     started,
     reroute,
     destination,
@@ -149,11 +152,14 @@ export function TripProvider({ children }) {
   // which way the phone faces).
   const turnWithTravel = mode !== "foot-walking";
   useEffect(() => {
-    if (!started || !following || !userLngLat) return;
-    followUser(userLngLat, turnWithTravel ? userCourse : null, sheetHeight);
+    // On the route line, follow the arrow's spot on it (see UserMarker).
+    const here = onRouteLngLat ?? userLngLat;
+    if (!started || !following || !here) return;
+    followUser(here, turnWithTravel ? userCourse : null, sheetHeight);
   }, [
     started,
     following,
+    onRouteLngLat,
     userLngLat,
     userCourse,
     turnWithTravel,
@@ -200,6 +206,9 @@ export function TripProvider({ children }) {
       startTrip,
       stopTrip,
       remaining, // { distance, duration } left, or null
+      ahead, // [lng, lat] points of the route still ahead, or null
+      onRouteLngLat, // the user's spot on the route line, or null when off it
+      speed: userSpeed, // m/s from GPS, or null
       arrived,
       // Sheet ↔ map buttons
       setSheetHeight,
@@ -228,6 +237,9 @@ export function TripProvider({ children }) {
       startTrip,
       stopTrip,
       remaining,
+      ahead,
+      onRouteLngLat,
+      userSpeed,
       arrived,
       screenHeight,
       sheetTop,

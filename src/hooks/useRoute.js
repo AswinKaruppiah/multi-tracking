@@ -21,13 +21,27 @@ const REFETCH_AFTER_METERS = 100;
 //   isError/error the last try failed (after its retry)
 //   refetch()     try again
 export default function useRoute({ destination, mode, locateUser, started }) {
-  // Where the routes start: saved when Directions is tapped, so live GPS
-  // updates don't change the cache key every second. Null = not asked yet.
+  // Where the routes start ({ lngLat, course }): saved when Directions is
+  // tapped, so live GPS updates don't change the cache key every second.
+  // `course` is set only by a reroute (the way the user is driving).
+  // Null = not asked yet.
   const [routeStart, setRouteStart] = useState(null);
 
   const query = useQuery({
-    queryKey: ["routes", destination?.lngLat, mode, routeStart],
-    queryFn: () => fetchRoutes(routeStart, destination.lngLat, mode),
+    queryKey: [
+      "routes",
+      destination?.lngLat,
+      mode,
+      routeStart?.lngLat,
+      routeStart?.course,
+    ],
+    queryFn: () =>
+      fetchRoutes(
+        routeStart.lngLat,
+        destination.lngLat,
+        mode,
+        routeStart.course,
+      ),
     // Only once Directions has been tapped for this pin.
     enabled: destination !== null && routeStart !== null,
     // One more try only if the request never reached ORS.
@@ -78,9 +92,9 @@ export default function useRoute({ destination, mode, locateUser, started }) {
       const now = await locateUser();
       if (!now) return;
       setRouteStart((start) =>
-        start && distanceMeters(start, now) < REFETCH_AFTER_METERS
+        start && distanceMeters(start.lngLat, now) < REFETCH_AFTER_METERS
           ? start
-          : now,
+          : { lngLat: now, course: null },
       );
     } finally {
       // Same render as setRouteStart: TanStack's own loading takes over.
@@ -91,8 +105,12 @@ export default function useRoute({ destination, mode, locateUser, started }) {
   // New or cleared pin: no routes until Directions is tapped again.
   const clearRoutes = useCallback(() => setRouteStart(null), []);
 
-  // Off the route during a trip: new routes from `from` ([lng, lat]).
-  const reroute = setRouteStart;
+  // Off the route during a trip: new routes from `from` ([lng, lat]),
+  // starting the way the user is going (`course`, degrees; null = any way).
+  const reroute = useCallback(
+    (from, course) => setRouteStart({ lngLat: from, course }),
+    [],
+  );
 
   // The chosen route, remembered with the result it belongs to: any other
   // result (new mode, new pin, a refresh) starts on its best route, index 0.

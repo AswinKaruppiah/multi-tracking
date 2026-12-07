@@ -13,6 +13,9 @@ const ORS_API_KEY = process.env.EXPO_PUBLIC_ORS_API_KEY;
 const ALTERNATIVES = { target_count: 2, share_factor: 0.6, weight_factor: 1.6 };
 // ORS's error code for "too long for alternative routes".
 const TOO_LONG_FOR_ALTERNATIVES = 2004;
+// How far (degrees, either side) a rerouted start may turn from the way the
+// user is going: enough for a curve, not for turning around.
+const COURSE_DEVIATION = 45;
 
 async function request(profile, body) {
   let response;
@@ -33,6 +36,21 @@ async function request(profile, body) {
   return { ok: response.ok, data: await response.json() };
 }
 
+// The main route plus an alternative; a long trip (no alternatives allowed)
+// asks again for just the one route. `bearings` (optional) is ORS's
+// [[direction, allowed deviation], ...], one pair per point.
+async function requestRoutes(profile, coordinates, bearings) {
+  const body = { coordinates, ...(bearings && { bearings }) };
+  const result = await request(profile, {
+    ...body,
+    alternative_routes: ALTERNATIVES,
+  });
+  if (result.data.error?.code === TOO_LONG_FOR_ALTERNATIVES) {
+    return request(profile, body);
+  }
+  return result;
+}
+
 // True if the request never reached ORS (worth one more try). ORS's own
 // errors (no road nearby, bad key, quota used up) would fail the same again.
 export const isNetworkError = (error) => error?.isNetworkError === true;
@@ -42,16 +60,30 @@ export const isNetworkError = (error) => error?.isNetworkError === true;
 // Resolves to { routes, bounds }, or throws. The first route is ORS's best;
 // each is { geometry, distance (m), duration (s), steps }. `bounds` covers
 // them all.
-export async function fetchRoutes(start, end, profile = "driving-car") {
+//
+// `course` (degrees from north, optional): the way the user is already
+// travelling, so the route starts in that direction instead of turning them
+// around (e.g. on the far side of a divided road). If no route starts that
+// way (a dead end), it's asked again without it.
+export async function fetchRoutes(
+  start,
+  end,
+  profile = "driving-car",
+  course = null,
+) {
   const coordinates = [start, end];
-  let { ok, data } = await request(profile, {
+  let { ok, data } = await requestRoutes(
+    profile,
     coordinates,
-    alternative_routes: ALTERNATIVES,
-  });
-
-  // Long trip: ask again for just the one route.
-  if (data.error?.code === TOO_LONG_FOR_ALTERNATIVES) {
-    ({ ok, data } = await request(profile, { coordinates }));
+    course == null
+      ? null
+      : [
+          [Math.round(course), COURSE_DEVIATION],
+          [0, 180], // any direction at the pin
+        ],
+  );
+  if (course != null && (!ok || !data.features?.length)) {
+    ({ ok, data } = await requestRoutes(profile, coordinates, null));
   }
 
   // Errors come back as { error: { code, message } } with a non-200 status.

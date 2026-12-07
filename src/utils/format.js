@@ -12,3 +12,8 @@ export function formatDuration(seconds) {
   const rest = minutes % 60;
   return rest ? `${hours} h ${rest} min` : `${hours} h`;
 }
+
+// 11.7 (m/s, from GPS) → "42 km/h"
+export function formatSpeed(metersPerSecond) {
+  return `${Math.round(metersPerSecond * 3.6)} km/h`;
+}

@@ -22,6 +22,8 @@ export function LocationProvider({ children }) {
   // Only trusted while moving: when slow or stopped it jumps around, so the
   // last good one is kept.
   const [userCourse, setUserCourse] = useState(null);
+  // Speed from GPS in m/s; null when the phone doesn't know it.
+  const [userSpeed, setUserSpeed] = useState(null);
   // True while waiting on the GPS fix, which can take a few seconds.
   const [locating, setLocating] = useState(false);
   const { toast } = useToast();
@@ -45,6 +47,9 @@ export function LocationProvider({ children }) {
       ({ coords }) => {
         const here = [coords.longitude, coords.latitude];
         setUserLngLat(here);
+        setUserSpeed(
+          coords.speed != null && coords.speed >= 0 ? coords.speed : null,
+        );
         // speed / heading are null or -1 when the phone doesn't know them.
         if (coords.speed >= MIN_COURSE_SPEED && coords.heading >= 0) {
           // Fast enough: the phone's own direction is good.
@@ -171,8 +176,15 @@ export function LocationProvider({ children }) {
 
   // Stable value, so consumers re-render only when something in it changes.
   const value = useMemo(
-    () => ({ userLngLat, userCourse, locating, locateUser, watchUser }),
-    [userLngLat, userCourse, locating, locateUser, watchUser],
+    () => ({
+      userLngLat,
+      userCourse,
+      userSpeed,
+      locating,
+      locateUser,
+      watchUser,
+    }),
+    [userLngLat, userCourse, userSpeed, locating, locateUser, watchUser],
   );
 
   return (

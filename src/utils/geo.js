@@ -106,3 +106,20 @@ export function metersToDestination(point, pinLngLat, line) {
   if (!line?.length) return toPin;
   return Math.min(toPin, distanceMeters(point, line[line.length - 1]));
 }
+
+// The [lng, lat] point `along` meters into `line`, on its piece `index`
+// (as returned by snapToRoute). `cumulative` is cumulativeDistances(line).
+export function pointAlong(line, cumulative, index, along) {
+  const start = cumulative[index];
+  const length = cumulative[index + 1] - start;
+  const t = length ? Math.min(1, Math.max(0, (along - start) / length)) : 0;
+  const [lng1, lat1] = line[index];
+  const [lng2, lat2] = line[index + 1];
+  return [lng1 + (lng2 - lng1) * t, lat1 + (lat2 - lat1) * t];
+}
+
+// How far apart two directions are, in degrees (0–180).
+export function angleBetween(a, b) {
+  const difference = Math.abs(a - b) % 360;
+  return difference > 180 ? 360 - difference : difference;
+}

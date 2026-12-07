@@ -2,17 +2,24 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { arrivalMeters } from "@/hooks/useArrival";
 import {
+  angleBetween,
+  bearingDegrees,
   cumulativeDistances,
   metersToDestination,
+  pointAlong,
   remainingOnRoute,
   snapToRoute,
 } from "@/utils/geo";
 
 // Farther than this from the route line counts as off the route.
-const OFF_ROUTE_METERS = 50;
+const OFF_ROUTE_METERS = 30;
 // Off the route for this many GPS fixes in a row (~1 s each) before
 // rerouting, so one jumpy fix doesn't trigger it.
-const OFF_ROUTE_FIXES = 3;
+const OFF_ROUTE_FIXES = 2;
+// On the line but heading more than this far from its direction counts as
+// off the route too (turned around on the same road). Vehicles only: GPS
+// direction is too loose for walkers, who also turn around for no reason.
+const WRONG_WAY_DEGREES = 120;
 // At most one reroute per this long, to save the ORS quota.
 const REROUTE_COOLDOWN_MS = 10_000;
 // How far ahead of the last snapped spot to search on each fix.
@@ -20,21 +27,29 @@ const LOOK_AHEAD_METERS = 1000;
 
 // Pace = how long the user really took ÷ how long ORS expected, over the
 // last few minutes of driving. The time left is ORS's time × pace.
-const PACE_WINDOW_MS = 10 * 60_000; // only recent driving counts
+const PACE_WINDOW_MS = 4 * 60_000; // only recent driving counts
 const PACE_TRUST_METERS = 500; // trusted fully only after this far
 const MIN_PACE = 0.6; // at most this much faster than ORS
 const MAX_PACE = 2; // at most twice ORS's time, even after a long stop
 
-// Distance and time left on `route` during a trip, updated on each GPS fix:
-// the user is snapped to the route line and the rest of it is measured, with
-// ORS's per-step times adjusted by the user's real pace. Off the route for a
-// few fixes → `reroute(userLngLat)`, except close to the destination, where
-// the last few meters to an off-road pin leave the line on purpose.
-// Returns { distance (m), duration (s) }, or null when not started or before
-// the first fix on the route.
+// Live progress along `route` during a trip, updated on each GPS fix: the
+// user is snapped to the route line and the rest of it is measured, with
+// ORS's per-step times adjusted by the user's real pace.
+// Off the route (too far from the line, or a vehicle heading the wrong way
+// along it) for a few fixes → `reroute(userLngLat, course)`, except close to
+// the destination, where the last few meters to an off-road pin leave the
+// line on purpose. `course` is the direction of travel for vehicles, so the
+// new route starts the way they're going; null for walkers.
+//
+// Returns, each null when not started or before the first fix on the route:
+//   remaining  { distance (m), duration (s) } left
+//   ahead      [lng, lat] points of the route still to travel, from the
+//              user's spot on it to the end (the part behind is cut off)
+//   onRouteLngLat  the user's spot on the line; null while off the route
 export default function useRouteProgress({
   route,
   userLngLat,
+  userCourse,
   started,
   reroute,
   destination,
@@ -45,10 +60,12 @@ export default function useRouteProgress({
     () => (line ? cumulativeDistances(line) : null),
     [line],
   );
+  const isVehicle = mode !== "foot-walking";
 
-  // ORS's distance and time left at the last fix, with the line they were
-  // measured on.
-  const [remaining, setRemaining] = useState(null);
+  // The last fix on the route: ORS's distance and time left, where on the
+  // line it was (piece `index`, `point`), and the line it was measured on.
+  // `offRoute` is set while later fixes are off the line; the rest stays.
+  const [progress, setProgress] = useState(null);
   // The user's pace (1 = exactly as ORS expects), updated every second.
   const [pace, setPace] = useState(1);
 
@@ -67,33 +84,47 @@ export default function useRouteProgress({
   // Each GPS fix: snap to the route, measure what's left, add what was just
   // driven to the totals.
   useEffect(() => {
-    const progress = tracking.current;
+    const tracked = tracking.current;
     if (!started || !line || !userLngLat) {
-      progress.line = null; // next Start begins from the route's start
+      tracked.line = null; // next Start begins from the route's start
       return;
     }
 
     // New route (Start, or a reroute): snap from its beginning. Its first fix
     // only sets a starting point; the trip totals carry on.
-    if (progress.line !== line) {
-      progress.line = line;
-      progress.index = 0;
-      progress.offFixes = 0;
-      progress.lastLeft = null;
+    if (tracked.line !== line) {
+      tracked.line = line;
+      tracked.index = 0;
+      tracked.offFixes = 0;
+      tracked.lastLeft = null;
     }
 
     const snap = snapToRoute(
       userLngLat,
       line,
       cumulative,
-      progress.index,
+      tracked.index,
       LOOK_AHEAD_METERS,
     );
     if (!snap) return;
 
-    if (snap.offset > OFF_ROUTE_METERS) {
-      // Off the route: keep the last numbers until the new route arrives.
-      progress.offFixes += 1;
+    const wrongWay =
+      isVehicle &&
+      userCourse != null &&
+      angleBetween(
+        userCourse,
+        bearingDegrees(line[snap.index], line[snap.index + 1]),
+      ) > WRONG_WAY_DEGREES;
+
+    if (snap.offset > OFF_ROUTE_METERS || wrongWay) {
+      // Off the route: keep the last numbers and the cut line until the new
+      // route arrives; the arrow goes back to the real GPS spot.
+      setProgress((last) =>
+        last?.line === line && !last.offRoute
+          ? { ...last, offRoute: true }
+          : last,
+      );
+      tracked.offFixes += 1;
       const now = Date.now();
       const nearDestination =
         destination &&
@@ -101,37 +132,42 @@ export default function useRouteProgress({
           2 * arrivalMeters(mode);
       if (
         !nearDestination &&
-        progress.offFixes >= OFF_ROUTE_FIXES &&
-        now - progress.reroutedAt > REROUTE_COOLDOWN_MS
+        tracked.offFixes >= OFF_ROUTE_FIXES &&
+        now - tracked.reroutedAt > REROUTE_COOLDOWN_MS
       ) {
-        progress.reroutedAt = now;
-        progress.offFixes = 0;
-        reroute(userLngLat);
+        tracked.reroutedAt = now;
+        tracked.offFixes = 0;
+        reroute(userLngLat, isVehicle ? userCourse : null);
       }
       return;
     }
 
-    progress.offFixes = 0;
-    progress.index = snap.index;
+    tracked.offFixes = 0;
+    tracked.index = snap.index;
     const left = remainingOnRoute(snap.along, cumulative, route);
-    if (progress.lastLeft) {
-      progress.covered += Math.max(
+    if (tracked.lastLeft) {
+      tracked.covered += Math.max(0, tracked.lastLeft.distance - left.distance);
+      tracked.expected += Math.max(
         0,
-        progress.lastLeft.distance - left.distance,
-      );
-      progress.expected += Math.max(
-        0,
-        progress.lastLeft.duration - left.duration,
+        tracked.lastLeft.duration - left.duration,
       );
     }
-    progress.lastLeft = left;
-    setRemaining({ line, ...left });
+    tracked.lastLeft = left;
+    setProgress({
+      line,
+      ...left,
+      index: snap.index,
+      point: pointAlong(line, cumulative, snap.index, snap.along),
+      offRoute: false,
+    });
   }, [
     started,
     line,
     cumulative,
     route,
     userLngLat,
+    userCourse,
+    isVehicle,
     reroute,
     destination,
     mode,
@@ -141,14 +177,14 @@ export default function useRouteProgress({
   // because standing still sends few fixes, and the time should still grow.
   useEffect(() => {
     if (!started) return;
-    const progress = tracking.current;
-    progress.covered = 0;
-    progress.expected = 0;
-    progress.samples = [{ time: Date.now(), expected: 0 }];
+    const tracked = tracking.current;
+    tracked.covered = 0;
+    tracked.expected = 0;
+    tracked.samples = [{ time: Date.now(), expected: 0 }];
 
     const timer = setInterval(() => {
       const now = Date.now();
-      const { samples, expected, covered } = progress;
+      const { samples, expected, covered } = tracked;
       samples.push({ time: now, expected });
       // Forget driving older than the window, keeping one sample at its start.
       while (samples.length > 2 && now - samples[1].time >= PACE_WINDOW_MS) {
@@ -177,9 +213,9 @@ export default function useRouteProgress({
   // Only a result for this trip's current route; a stale one (before Start,
   // after Stop, or from the route before a reroute) counts as none. During a
   // reroute the old line stays on screen, so its numbers stay too.
-  // Memoised so the trip context only changes when the numbers do.
-  const current = started && remaining?.line === line ? remaining : null;
-  return useMemo(
+  // Memoised so the trip context only changes when the values do.
+  const current = started && progress?.line === line ? progress : null;
+  const remaining = useMemo(
     () =>
       current && {
         distance: current.distance,
@@ -187,4 +223,11 @@ export default function useRouteProgress({
       },
     [current, pace],
   );
+  const ahead = useMemo(
+    () => current && [current.point, ...current.line.slice(current.index + 1)],
+    [current],
+  );
+  const onRouteLngLat = current && !current.offRoute ? current.point : null;
+
+  return { remaining, ahead, onRouteLngLat };
 }

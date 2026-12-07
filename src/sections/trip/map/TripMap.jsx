@@ -28,6 +28,8 @@ export default function TripMap() {
     started,
     mode,
     pauseFollow,
+    ahead,
+    onRouteLngLat,
   } = useTrip();
 
   // After Start, vehicles get the GPS-direction arrow; walkers keep the
@@ -98,6 +100,8 @@ export default function TripMap() {
             <RouteLine
               routes={routeQuery.data?.routes}
               selected={selectedRoute}
+              started={started}
+              ahead={ahead}
             />
           </Show.If>
         </Show>
@@ -106,7 +110,11 @@ export default function TripMap() {
             <DestinationMarker lngLat={destination?.lngLat} />
           </Show.If>
         </Show>
-        <UserMarker bearing={bearing} showArrow={showArrow} />
+        <UserMarker
+          bearing={bearing}
+          showArrow={showArrow}
+          onRouteLngLat={onRouteLngLat}
+        />
       </Map>
 
       <Show>
