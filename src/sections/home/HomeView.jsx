@@ -7,7 +7,6 @@ import useUserLocation from "@/hooks/useUserLocation";
 import GetStartedButton from "./GetStartedButton";
 import HomeHero from "./HomeHero";
 import HomeIntro from "./HomeIntro";
-import JoinButton from "./JoinButton";
 
 const TRIP_DELAY_MS = 2000;
 
@@ -23,14 +22,14 @@ export default function HomeView() {
     if (!lngLat) return;
 
     if (alreadyFound) {
-      router.push("/trip");
+      router.replace("/trip");
       return;
     }
 
     // First time only: pause so the user sees their pin before the screen changes.
     setStarting(true);
     await new Promise((resolve) => setTimeout(resolve, TRIP_DELAY_MS));
-    router.push("/trip");
+    router.replace("/trip");
   };
 
   // Keep the spinner through the screen transition; reset when back on Home.
@@ -39,10 +38,6 @@ export default function HomeView() {
       setStarting(false);
     }, []),
   );
-
-  const handleJoin = () => {
-    console.log("Join tapped");
-  };
 
   return (
     <View className="flex-1">
@@ -55,7 +50,6 @@ export default function HomeView() {
             loading={locating || starting}
             loadingText={locating ? "Finding location…" : "Opening map…"}
           />
-          <JoinButton onPress={handleJoin} />
         </View>
       </View>
     </View>

@@ -1,6 +1,12 @@
 import * as Location from "expo-location";
 import { useToast } from "heroui-native";
-import { createContext, useCallback, useMemo, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { Linking, Platform, ToastAndroid } from "react-native";
 
 import { bearingDegrees, distanceMeters } from "@/utils/geo";
@@ -12,6 +18,13 @@ const MIN_COURSE_SPEED = 1.4;
 // Slower than that, the direction is taken from the user's own movement once
 // they've gone this far — well past the few meters GPS wanders when still.
 const COURSE_FROM_MOVE_METERS = 10;
+
+// True if the location permission is precise, not approximate.
+function isPrecise(permission) {
+  if (Platform.OS === "ios") return permission.ios?.accuracy === "full";
+  if (Platform.OS === "android") return permission.android?.accuracy === "fine";
+  return true;
+}
 
 // Holds the user's location for the whole app, so every screen shares it.
 // Asks for location only when locateUser is called (e.g. on "Start Trip").
@@ -27,6 +40,38 @@ export function LocationProvider({ children }) {
   // True while waiting on the GPS fix, which can take a few seconds.
   const [locating, setLocating] = useState(false);
   const { toast } = useToast();
+
+  // At launch, without asking anything: is location already fully working
+  // (allowed, precise, switched on) and is a position known? Then the app
+  // can skip Home and open the map. null while checking, then true/false.
+  const [launchReady, setLaunchReady] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      let ready = false;
+      try {
+        const permission = await Location.getForegroundPermissionsAsync();
+        if (
+          permission.status === "granted" &&
+          isPrecise(permission) &&
+          (await Location.hasServicesEnabledAsync())
+        ) {
+          // The phone's cached position is instant; the map opens on it.
+          const last = await Location.getLastKnownPositionAsync();
+          if (last && !cancelled) {
+            setUserLngLat([last.coords.longitude, last.coords.latitude]);
+            ready = true;
+          }
+        }
+      } catch {
+        // Any problem: show Home, whose Get Started explains it.
+      }
+      if (!cancelled) setLaunchReady(ready);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Keeps userLngLat live as the user moves. Returns a function that stops it,
   // so a screen can use it directly as its effect: useEffect(() => watchUser(), []).
@@ -105,14 +150,7 @@ export function LocationProvider({ children }) {
       return null;
     }
 
-    const isPrecise =
-      Platform.OS === "ios"
-        ? permission.ios?.accuracy === "full"
-        : Platform.OS === "android"
-          ? permission.android?.accuracy === "fine"
-          : true;
-
-    if (!isPrecise) {
+    if (!isPrecise(permission)) {
       setUserLngLat(null);
       toast.show({
         variant: "warning",
@@ -183,8 +221,17 @@ export function LocationProvider({ children }) {
       locating,
       locateUser,
       watchUser,
+      launchReady,
     }),
-    [userLngLat, userCourse, userSpeed, locating, locateUser, watchUser],
+    [
+      userLngLat,
+      userCourse,
+      userSpeed,
+      locating,
+      locateUser,
+      watchUser,
+      launchReady,
+    ],
   );
 
   return (

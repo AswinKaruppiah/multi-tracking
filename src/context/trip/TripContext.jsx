@@ -62,10 +62,13 @@ export function TripProvider({ children }) {
   // During a trip the camera follows the user, until they move the map
   // themselves; the locate button turns it back on.
   const [following, setFollowing] = useState(false);
-  const startTrip = useCallback(() => {
+  // Start runs the location checks first (allowed, precise, switched on);
+  // if one fails, its message shows and the trip doesn't start.
+  const startTrip = useCallback(async () => {
+    if (!(await locateUser())) return;
     setStarted(true);
     setFollowing(true);
-  }, []);
+  }, [locateUser]);
   const stopTrip = useCallback(() => setStarted(false), []);
   const pauseFollow = useCallback(() => setFollowing(false), []);
 
