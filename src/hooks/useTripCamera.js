@@ -43,6 +43,24 @@ export default function useTripCamera({ locateUser }) {
     [insets],
   );
 
+  // Centre a just-dropped pin in the part of the map above the sheet, so the
+  // sheet that opens for it doesn't cover it. Keeps the zoom and rotation.
+  const showPin = useCallback(
+    (lngLat, sheetHeight) => {
+      cameraRef.current?.easeTo({
+        center: lngLat,
+        padding: {
+          top: insets.top,
+          bottom: sheetHeight + 50,
+          left: 0,
+          right: 0,
+        },
+        duration: 400,
+      });
+    },
+    [insets],
+  );
+
   // One step of following: move to the user and, when `course` is given,
   // turn the map so the way they travel points up the screen. The big top
   // padding puts the user low, just above the sheet, with the road ahead
@@ -66,5 +84,5 @@ export default function useTripCamera({ locateUser }) {
     [windowHeight],
   );
 
-  return { cameraRef, centerOnUser, fitRoute, followUser };
+  return { cameraRef, centerOnUser, fitRoute, showPin, followUser };
 }

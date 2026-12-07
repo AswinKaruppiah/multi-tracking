@@ -87,6 +87,9 @@ export default function TripMap() {
         <Camera
           ref={cameraRef}
           initialViewState={{ center: initialCenter, zoom: 17 }}
+          // Satellite photos stop around here; past it the map goes grey
+          // (e.g. fitting a route only a few meters long).
+          maxZoom={19}
         />
 
         {/* `?.`: Show.If builds its children even when false. */}

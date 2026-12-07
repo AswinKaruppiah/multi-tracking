@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { arrivalMeters } from "@/hooks/useArrival";
 import {
   cumulativeDistances,
+  metersToDestination,
   remainingOnRoute,
   snapToRoute,
 } from "@/utils/geo";
@@ -26,7 +28,8 @@ const MAX_PACE = 2; // at most twice ORS's time, even after a long stop
 // Distance and time left on `route` during a trip, updated on each GPS fix:
 // the user is snapped to the route line and the rest of it is measured, with
 // ORS's per-step times adjusted by the user's real pace. Off the route for a
-// few fixes → `reroute(userLngLat)`.
+// few fixes → `reroute(userLngLat)`, except close to the destination, where
+// the last few meters to an off-road pin leave the line on purpose.
 // Returns { distance (m), duration (s) }, or null when not started or before
 // the first fix on the route.
 export default function useRouteProgress({
@@ -34,6 +37,8 @@ export default function useRouteProgress({
   userLngLat,
   started,
   reroute,
+  destination,
+  mode,
 }) {
   const line = route?.geometry.coordinates;
   const cumulative = useMemo(
@@ -90,7 +95,12 @@ export default function useRouteProgress({
       // Off the route: keep the last numbers until the new route arrives.
       progress.offFixes += 1;
       const now = Date.now();
+      const nearDestination =
+        destination &&
+        metersToDestination(userLngLat, destination.lngLat, line) <=
+          2 * arrivalMeters(mode);
       if (
+        !nearDestination &&
         progress.offFixes >= OFF_ROUTE_FIXES &&
         now - progress.reroutedAt > REROUTE_COOLDOWN_MS
       ) {
@@ -116,7 +126,16 @@ export default function useRouteProgress({
     }
     progress.lastLeft = left;
     setRemaining({ line, ...left });
-  }, [started, line, cumulative, route, userLngLat, reroute]);
+  }, [
+    started,
+    line,
+    cumulative,
+    route,
+    userLngLat,
+    reroute,
+    destination,
+    mode,
+  ]);
 
   // Every second during a trip: work out the pace. A timer, not the GPS fixes,
   // because standing still sends few fixes, and the time should still grow.

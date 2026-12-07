@@ -97,3 +97,12 @@ export function bearingDegrees([lng1, lat1], [lng2, lat2]) {
     Math.sin(phi1) * Math.cos(phi2) * Math.cos(dLng);
   return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
 }
+
+// Meters from `point` to the destination: the closer of the dropped pin and
+// the end of the route line. ORS ends routes on the nearest road, so a pin
+// off the road (in a park, a building) may never be reached exactly.
+export function metersToDestination(point, pinLngLat, line) {
+  const toPin = distanceMeters(point, pinLngLat);
+  if (!line?.length) return toPin;
+  return Math.min(toPin, distanceMeters(point, line[line.length - 1]));
+}

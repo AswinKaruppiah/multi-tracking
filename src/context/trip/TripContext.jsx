@@ -10,6 +10,7 @@ import { useSharedValue } from "react-native-reanimated";
 
 import { DEFAULT_CENTER } from "@/constants/map";
 import { DEFAULT_TRAVEL_MODE } from "@/constants/travelModes";
+import useArrival from "@/hooks/useArrival";
 import useRoute from "@/hooks/useRoute";
 import useRouteProgress from "@/hooks/useRouteProgress";
 import useTripCamera from "@/hooks/useTripCamera";
@@ -22,9 +23,10 @@ const TripContext = createContext(null);
 // time. Read it with useTrip().
 export function TripProvider({ children }) {
   const { userLngLat, userCourse, locateUser, watchUser } = useUserLocation();
-  const { cameraRef, centerOnUser, fitRoute, followUser } = useTripCamera({
-    locateUser,
-  });
+  const { cameraRef, centerOnUser, fitRoute, showPin, followUser } =
+    useTripCamera({
+      locateUser,
+    });
 
   // Live location while this screen is open; GPS stops when it closes.
   useEffect(() => watchUser(), [watchUser]);
@@ -68,12 +70,19 @@ export function TripProvider({ children }) {
 
   // Distance and time left during the trip, live from GPS; going off the
   // route asks ORS for a new one.
+  const route = routeQuery.data?.routes[selectedRoute];
   const remaining = useRouteProgress({
-    route: routeQuery.data?.routes[selectedRoute],
+    route,
     userLngLat,
     started,
     reroute,
+    destination,
+    mode,
   });
+
+  // Reached the destination: the sheet says so; the trip runs on until the
+  // user taps End trip.
+  const arrived = useArrival({ destination, route, userLngLat, started, mode });
 
   // Long-press on the map drops a pin there; its routes wait for Directions.
   // During a trip the pin is locked; tap Stop first.
@@ -126,6 +135,14 @@ export function TripProvider({ children }) {
   useEffect(() => {
     if (routeBounds && !started) fitRoute(routeBounds, sheetHeight);
   }, [routeBounds, sheetHeight, started, fitRoute]);
+
+  // A new pin: move it above the sheet that opens for it. Runs again once the
+  // sheet has measured its height. Only before Directions; after that the
+  // routes are fitted instead (above).
+  const pin = destination?.lngLat;
+  useEffect(() => {
+    if (pin && !routesRequested && !started) showPin(pin, sheetHeight);
+  }, [pin, routesRequested, started, sheetHeight, showPin]);
 
   // Follow the user on each GPS update. Vehicles turn the map with their
   // direction of travel; walkers keep the map as it is (their cone shows
@@ -183,6 +200,7 @@ export function TripProvider({ children }) {
       startTrip,
       stopTrip,
       remaining, // { distance, duration } left, or null
+      arrived,
       // Sheet ↔ map buttons
       setSheetHeight,
       screenHeight,
@@ -210,6 +228,7 @@ export function TripProvider({ children }) {
       startTrip,
       stopTrip,
       remaining,
+      arrived,
       screenHeight,
       sheetTop,
     ],
