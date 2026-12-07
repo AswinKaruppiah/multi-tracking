@@ -1,5 +1,6 @@
+import { router, usePathname } from "expo-router";
 import { CircleUser, History, Navigation, Users } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Pressable, Text, View } from "react-native";
 import Animated, {
   useAnimatedStyle,
@@ -8,10 +9,10 @@ import Animated, {
 } from "react-native-reanimated";
 
 const TABS = [
-  { id: "current", label: "Current", Icon: Navigation },
-  { id: "room", label: "Room", Icon: Users },
-  { id: "history", label: "History", Icon: History },
-  { id: "profile", label: "Profile", Icon: CircleUser },
+  { href: "/trip", label: "Current", Icon: Navigation },
+  { href: "/room", label: "Room", Icon: Users },
+  { href: "/history", label: "History", Icon: History },
+  { href: "/profile", label: "Profile", Icon: CircleUser },
 ];
 
 // How far the bar's rounded top reaches up over the map, so the map shows
@@ -28,9 +29,22 @@ const PILL_HEIGHT = 30;
 // Bottom tab bar of the trip screen: Current, Room, History, Profile. A white
 // bar with rounded top corners and a light shadow. The selected tab's icon
 // sits in a black pill (white icon) that grows in from the centre; the
-// others are gray. UI only for now: tapping a tab just selects it.
+// others are gray. Each tab is its own route; the selected one is the
+// route on screen.
+//
+// Tapping a tab: Current goes back to the trip screen already open below
+// (so its map, pin and trip are kept); from the trip screen another tab is
+// opened on top of it; between the other tabs, one replaces the other, so
+// they don't pile up.
 export default function TripTabBar() {
-  const [active, setActive] = useState("current");
+  const pathname = usePathname();
+
+  const open = (href) => {
+    if (href === pathname) return;
+    if (href === "/trip") router.dismissTo(href);
+    else if (pathname === "/trip") router.push(href);
+    else router.replace(href);
+  };
 
   return (
     <View
@@ -42,13 +56,13 @@ export default function TripTabBar() {
         boxShadow: "0 -2px 12px rgba(0, 0, 0, 0.06)",
       }}
     >
-      {TABS.map(({ id, label, Icon }) => (
+      {TABS.map(({ href, label, Icon }) => (
         <TabButton
-          key={id}
+          key={href}
           label={label}
           Icon={Icon}
-          selected={active === id}
-          onPress={() => setActive(id)}
+          selected={pathname === href}
+          onPress={() => open(href)}
         />
       ))}
     </View>

@@ -1,23 +1,23 @@
-import '@/styles/global.css';
-import { QueryClientProvider } from '@tanstack/react-query';
-import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { HeroUINativeProvider } from 'heroui-native';
-import { useEffect } from 'react';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { SafeAreaListener } from 'react-native-safe-area-context';
-import { Uniwind } from 'uniwind';
+import "@/styles/global.css";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { useFonts } from "expo-font";
+import { Stack } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
+import { HeroUINativeProvider } from "heroui-native";
+import { useEffect } from "react";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { SafeAreaListener } from "react-native-safe-area-context";
+import { Uniwind } from "uniwind";
 
-import { LocationProvider } from '@/context/location/LocationContext';
-import { queryClient } from '@/services/queryClient';
-import { satelliteStyleQuery } from '@/services/satelliteStyle';
-import { fonts } from '@/styles/fonts';
-import { colors } from '@/styles/theme';
+import { LocationProvider } from "@/context/location/LocationContext";
+import { queryClient } from "@/services/queryClient";
+import { satelliteStyleQuery } from "@/services/satelliteStyle";
+import { fonts } from "@/styles/fonts";
+import { colors } from "@/styles/theme";
 
 SplashScreen.preventAutoHideAsync();
 // Light theme only — HeroUI reads its colors from the Uniwind theme.
-Uniwind.setTheme('light');
+Uniwind.setTheme("light");
 // Start downloading the satellite map style now, so the trip screen rarely
 // waits for it. Errors are handled there (it retries and shows them);
 // prefetchQuery never throws.
@@ -53,6 +53,7 @@ export default function RootLayout() {
               <Stack
                 screenOptions={{
                   headerShown: false,
+                  animation: "none",
                   contentStyle: { backgroundColor: colors.brand.gray },
                 }}
               />
