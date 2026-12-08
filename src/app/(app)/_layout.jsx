@@ -9,8 +9,7 @@ import TripTabBar from "@/sections/trip/TripTabBar";
 export default function TabsLayout() {
   return (
     <View className="flex-1">
-      {/* No slide: switching tabs swaps the screen instantly. */}
-      <Stack screenOptions={{ headerShown: false, animation: "none" }} />
+      <Stack screenOptions={{ headerShown: false, animation: "fade" }} />
       <TripTabBar />
     </View>
   );
