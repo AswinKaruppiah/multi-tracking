@@ -2,7 +2,7 @@ import { Camera, Map, Marker } from "@maplibre/maplibre-react-native";
 import { Text, View } from "react-native";
 
 import UserDot from "@/components/UserDot";
-import { DEFAULT_CENTER, MAP_STYLE } from "@/constants/map";
+import { INDIA_BOUNDS, MAP_STYLE } from "@/constants/map";
 
 export default function HomeHero({ userLngLat }) {
   return (
@@ -24,10 +24,13 @@ export default function HomeHero({ userLngLat }) {
         attribution={false}
       >
         <Camera
-          initialViewState={{ center: DEFAULT_CENTER, zoom: 12 }}
+          // Whole of India until the user is found.
+          initialViewState={{ bounds: INDIA_BOUNDS }}
+          // Zoom and tilt only once there's a user to fly to, so they
+          // don't zoom into the middle of India first.
           center={userLngLat ?? undefined}
-          zoom={15}
-          pitch={60}
+          zoom={userLngLat ? 15 : undefined}
+          pitch={userLngLat ? 60 : undefined}
           // Animate camera changes instead of jumping.
           duration={1500}
           easing="fly"

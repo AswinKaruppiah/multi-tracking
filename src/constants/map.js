@@ -21,3 +21,6 @@ export const SATELLITE_ATTRIBUTION =
 
 // [longitude, latitude] maps open on when the user's position is unknown.
 export const DEFAULT_CENTER = [80.2707, 13.0827];
+
+// India's corners: [west, south, east, north].
+export const INDIA_BOUNDS = [68.1, 6.7, 97.4, 35.7];
