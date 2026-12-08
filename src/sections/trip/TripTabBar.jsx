@@ -8,6 +8,8 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
+import { gradients } from "@/styles/theme";
+
 const TABS = [
   { href: "/trip", label: "Current", Icon: Navigation },
   { href: "/room", label: "Room", Icon: Users },
@@ -48,8 +50,9 @@ export default function TripTabBar() {
 
   return (
     <View
-      className="flex-row bg-brand-white px-2 pt-1 pb-safe"
+      className="flex-row px-2 pt-1 pb-safe"
       style={{
+        experimental_backgroundImage: gradients.tabBar,
         marginTop: -TAB_BAR_OVERLAP,
         borderTopLeftRadius: 24,
         borderTopRightRadius: 24,
