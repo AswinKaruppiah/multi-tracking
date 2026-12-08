@@ -55,7 +55,12 @@ export default function ExitConfirm() {
               </Text>
             </Pressable>
             <Pressable
-              onPress={() => BackHandler.exitApp()}
+              onPress={() => {
+                // Close first: exitApp often only sends the app to the
+                // background, and it would come back with the dialog open.
+                setOpen(false);
+                BackHandler.exitApp();
+              }}
               className="h-14 w-full flex-row items-center justify-center gap-2 rounded-full bg-red-50 active:opacity-80"
             >
               <LogOut size={20} color="#DC2626" strokeWidth={1.75} />
