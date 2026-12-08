@@ -10,7 +10,6 @@ import { SafeAreaListener } from "react-native-safe-area-context";
 import { Uniwind } from "uniwind";
 
 import { LocationProvider } from "@/context/location/LocationContext";
-import useUserLocation from "@/hooks/useUserLocation";
 import { queryClient } from "@/services/queryClient";
 import { satelliteStyleQuery } from "@/services/satelliteStyle";
 import { fonts } from "@/styles/fonts";
@@ -27,18 +26,14 @@ queryClient.prefetchQuery(satelliteStyleQuery);
 // Hides HeroUI's "Styling Principles" info log on every app start.
 const heroUIConfig = { devInfo: { stylingPrinciples: false } };
 
-// Hides the splash screen once the launch location check is done, so Home
-// doesn't flash up before the app decides to skip it for the map.
-function HideSplashWhenReady() {
-  const { launchReady } = useUserLocation();
-  useEffect(() => {
-    if (launchReady !== null) SplashScreen.hideAsync();
-  }, [launchReady]);
-  return null;
-}
-
 export default function RootLayout() {
   const [loaded, error] = useFonts(fonts);
+
+  useEffect(() => {
+    if (loaded || error) {
+      SplashScreen.hideAsync();
+    }
+  }, [loaded, error]);
 
   if (!loaded && !error) {
     return null;
@@ -55,7 +50,6 @@ export default function RootLayout() {
           {/* Caches API results (routes) for every screen. */}
           <QueryClientProvider client={queryClient}>
             <LocationProvider>
-              <HideSplashWhenReady />
               <Stack
                 screenOptions={{
                   headerShown: false,

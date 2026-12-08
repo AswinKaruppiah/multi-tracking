@@ -1,12 +1,6 @@
 import * as Location from "expo-location";
 import { useToast } from "heroui-native";
-import {
-  createContext,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { createContext, useCallback, useMemo, useState } from "react";
 import { Linking, Platform, ToastAndroid } from "react-native";
 
 import { bearingDegrees, distanceMeters } from "@/utils/geo";
@@ -40,38 +34,6 @@ export function LocationProvider({ children }) {
   // True while waiting on the GPS fix, which can take a few seconds.
   const [locating, setLocating] = useState(false);
   const { toast } = useToast();
-
-  // At launch, without asking anything: is location already fully working
-  // (allowed, precise, switched on) and is a position known? Then the app
-  // can skip Home and open the map. null while checking, then true/false.
-  const [launchReady, setLaunchReady] = useState(null);
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      let ready = false;
-      try {
-        const permission = await Location.getForegroundPermissionsAsync();
-        if (
-          permission.status === "granted" &&
-          isPrecise(permission) &&
-          (await Location.hasServicesEnabledAsync())
-        ) {
-          // The phone's cached position is instant; the map opens on it.
-          const last = await Location.getLastKnownPositionAsync();
-          if (last && !cancelled) {
-            setUserLngLat([last.coords.longitude, last.coords.latitude]);
-            ready = true;
-          }
-        }
-      } catch {
-        // Any problem: show Home, whose Get Started explains it.
-      }
-      if (!cancelled) setLaunchReady(ready);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   // Keeps userLngLat live as the user moves. Returns a function that stops it,
   // so a screen can use it directly as its effect: useEffect(() => watchUser(), []).
@@ -221,17 +183,8 @@ export function LocationProvider({ children }) {
       locating,
       locateUser,
       watchUser,
-      launchReady,
     }),
-    [
-      userLngLat,
-      userCourse,
-      userSpeed,
-      locating,
-      locateUser,
-      watchUser,
-      launchReady,
-    ],
+    [userLngLat, userCourse, userSpeed, locating, locateUser, watchUser],
   );
 
   return (
