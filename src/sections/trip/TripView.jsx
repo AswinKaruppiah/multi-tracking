@@ -3,6 +3,7 @@ import { View } from "react-native";
 import { TripProvider, useTrip } from "@/context/trip/TripContext";
 
 import MapButtons from "./controls/MapButtons";
+import ExitConfirm from "./ExitConfirm";
 import TripMap from "./map/TripMap";
 import DestinationSheet from "./sheet/DestinationSheet";
 
@@ -27,6 +28,7 @@ function TripLayout() {
       <TripMap />
       <MapButtons />
       <DestinationSheet />
+      <ExitConfirm />
     </View>
   );
 }
