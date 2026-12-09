@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { BottomSheet } from "heroui-native";
 import { Navigation, Route } from "lucide-react-native";
 import { useState } from "react";
@@ -5,6 +6,7 @@ import { Pressable, Text, View } from "react-native";
 
 import Show from "@/components/Show";
 import { TripPortalBridge, useTrip } from "@/context/trip/TripContext";
+import useProfile from "@/hooks/useProfile";
 
 import RouteError from "./RouteError";
 import RouteHint from "./RouteHint";
@@ -30,6 +32,7 @@ export default function DestinationSheet() {
     sheetTop,
     setSheetHeight,
   } = trip;
+  const { hasProfile } = useProfile();
 
   // Remember the last place, so the text stays while the sheet slides away.
   const [place, setPlace] = useState(destination);
@@ -116,7 +119,10 @@ export default function DestinationSheet() {
                   <Show>
                     <Show.If isTrue={!!routeQuery.data}>
                       <Pressable
-                        onPress={startTrip}
+                        // No name or phone yet: fill in the profile first.
+                        onPress={
+                          hasProfile ? startTrip : () => router.push("/profile")
+                        }
                         className="h-12 flex-1 flex-row items-center justify-center gap-2 rounded-full bg-brand-black active:opacity-80"
                       >
                         <Navigation

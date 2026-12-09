@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { Phone, User } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
@@ -58,7 +59,10 @@ export default function ProfileView() {
 
       <Pressable
         disabled={!canSave}
-        onPress={() => saveProfile({ name, phone })}
+        // Saved: back to the trip screen open below.
+        onPress={() => {
+          if (saveProfile({ name, phone })) router.dismissTo("/trip");
+        }}
         className={`mb-12 h-14 items-center justify-center rounded-full bg-brand-black active:opacity-80 ${
           canSave ? "" : "opacity-30"
         }`}
