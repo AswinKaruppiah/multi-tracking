@@ -9,6 +9,7 @@ import { Pressable, Text, View } from "react-native";
 
 import Show from "@/components/Show";
 import { useTrip } from "@/context/trip/TripContext";
+import useProfile from "@/hooks/useProfile";
 import { formatDistance, formatDuration, formatSpeed } from "@/utils/format";
 
 // What the sheet shows once the trip is started: the time and distance left
@@ -86,6 +87,8 @@ function Remaining({ distance, duration, speed, onStop }) {
 
 function Arrived({ onEnd }) {
   const { destination } = useTrip();
+  // The name from the Profile tab, if the user has saved one.
+  const name = useProfile().profile.name.trim();
 
   return (
     <View className="gap-5">
@@ -98,7 +101,7 @@ function Arrived({ onEnd }) {
             numberOfLines={1}
             className="font-helvetica-medium text-2xl leading-7 text-brand-black"
           >
-            You&rsquo;ve arrived
+            You&rsquo;ve arrived{name ? `, ${name}` : ""}
           </Text>
           <Text
             numberOfLines={1}
