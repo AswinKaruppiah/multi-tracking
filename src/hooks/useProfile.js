@@ -1,6 +1,7 @@
 import Storage from "expo-sqlite/kv-store";
-import { useToast } from "heroui-native";
 import { useCallback, useSyncExternalStore } from "react";
+
+import useAppToast from "@/hooks/useAppToast";
 
 const PROFILE_KEY = "profile";
 const EMPTY_PROFILE = { name: "", phone: "" };
@@ -30,7 +31,7 @@ const getProfile = () => current;
 // saying whether it worked (and returns true if it did). `hasProfile` is true when both are filled in.
 export default function useProfile() {
   const profile = useSyncExternalStore(subscribe, getProfile);
-  const { toast } = useToast();
+  const { toast } = useAppToast();
 
   const saveProfile = useCallback(
     (next) => {

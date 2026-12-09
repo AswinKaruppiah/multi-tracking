@@ -50,8 +50,12 @@ export default function DestinationSheet() {
         <TripPortalBridge value={trip}>
           <BottomSheet.Content
             backgroundClassName="bg-brand-white"
-            // No swipe-to-close; the Clear button removes the pin.
+            // Not draggable at all (dragging could leave it stuck half-way,
+            // its content pushed off screen); the Clear button removes the pin.
             enablePanDownToClose={false}
+            enableHandlePanningGesture={false}
+            enableContentPanningGesture={false}
+            handleComponent={null}
             // The sheet writes its top edge here every frame (map buttons follow
             // it) and reports its height (routes are fitted above it).
             animatedPosition={sheetTop}
@@ -60,103 +64,108 @@ export default function DestinationSheet() {
                 setSheetHeight(event.nativeEvent.layout.height),
             }}
           >
-            {/* Once the trip is started: only its time, distance and Stop. */}
-            <Show>
-              <Show.If isTrue={started}>
-                <TripSummary />
-              </Show.If>
-              <Show.Else>
-                <BottomSheet.Title
-                  numberOfLines={1}
-                  className="font-helvetica-medium text-lg text-brand-black"
-                >
-                  {place?.name}
-                </BottomSheet.Title>
-                <Show>
-                  <Show.If isTrue={!!place?.address}>
-                    <BottomSheet.Description
-                      numberOfLines={1}
-                      className="mt-0.5 font-helvetica text-sm text-black/50"
-                    >
-                      {place?.address}
-                    </BottomSheet.Description>
-                  </Show.If>
-                </Show>
+            {/* Room at the top, now there is no handle bar. */}
+            <View className="pt-4">
+              {/* Once the trip is started: only its time, distance and Stop. */}
+              <Show>
+                <Show.If isTrue={started}>
+                  <TripSummary />
+                </Show.If>
+                <Show.Else>
+                  <BottomSheet.Title
+                    numberOfLines={1}
+                    className="font-helvetica-medium text-lg text-brand-black"
+                  >
+                    {place?.name}
+                  </BottomSheet.Title>
+                  <Show>
+                    <Show.If isTrue={!!place?.address}>
+                      <BottomSheet.Description
+                        numberOfLines={1}
+                        className="mt-0.5 font-helvetica text-sm text-black/50"
+                      >
+                        {place?.address}
+                      </BottomSheet.Description>
+                    </Show.If>
+                  </Show>
 
-                <View className="mt-6 gap-2">
-                  <TravelModePicker />
-                  {/* TanStack's states, in order: routes (kept on screen during a
+                  <View className="mt-6 gap-2">
+                    <TravelModePicker />
+                    {/* TanStack's states, in order: routes (kept on screen during a
                   background refresh), first load, failed, not asked yet.
                   All four are the same height, so the sheet never resizes
                   and the buttons below stay put. */}
-                  <Show>
-                    <Show.If isTrue={!!routeQuery.data}>
-                      <RouteOptions />
-                    </Show.If>
-                    <Show.ElseIf isTrue={routeQuery.isLoading}>
-                      <RouteOptionsLoading />
-                    </Show.ElseIf>
-                    <Show.ElseIf isTrue={routeQuery.isError}>
-                      <RouteError />
-                    </Show.ElseIf>
-                    <Show.Else>
-                      <RouteHint />
-                    </Show.Else>
-                  </Show>
-                </View>
+                    <Show>
+                      <Show.If isTrue={!!routeQuery.data}>
+                        <RouteOptions />
+                      </Show.If>
+                      <Show.ElseIf isTrue={routeQuery.isLoading}>
+                        <RouteOptionsLoading />
+                      </Show.ElseIf>
+                      <Show.ElseIf isTrue={routeQuery.isError}>
+                        <RouteError />
+                      </Show.ElseIf>
+                      <Show.Else>
+                        <RouteHint />
+                      </Show.Else>
+                    </Show>
+                  </View>
 
-                <View className="mt-7 flex-row gap-3">
-                  <Pressable
-                    // Routes first, then the pin on the next tap.
-                    onPress={clearStep}
-                    className="h-12 flex-1 items-center justify-center rounded-full bg-red-50 active:opacity-80"
-                  >
-                    <Text className="font-helvetica text-base text-red-600">
-                      Clear
-                    </Text>
-                  </Pressable>
-                  {/* Directions until routes are shown, then Start. */}
-                  <Show>
-                    <Show.If isTrue={!!routeQuery.data}>
-                      <Pressable
-                        // No name or phone yet: fill in the profile first.
-                        onPress={
-                          hasProfile ? startTrip : () => router.push("/profile")
-                        }
-                        className="h-12 flex-1 flex-row items-center justify-center gap-2 rounded-full bg-brand-black active:opacity-80"
-                      >
-                        <Navigation
-                          size={18}
-                          color="#FFFFFF"
-                          strokeWidth={1.75}
-                        />
-                        <Text className="font-helvetica text-base text-brand-white">
-                          Start
-                        </Text>
-                      </Pressable>
-                    </Show.If>
-                    <Show.Else>
-                      <Pressable
-                        onPress={showDirections}
-                        // Any request running (first load, refresh or retry).
-                        disabled={routeQuery.isFetching}
-                        className="h-12 flex-1 flex-row items-center justify-center gap-2 rounded-full bg-brand-black active:opacity-80"
-                      >
-                        <Route size={18} color="#FFFFFF" strokeWidth={1.75} />
-                        <Text className="font-helvetica text-base text-brand-white">
-                          <Show>
-                            <Show.If isTrue={routeQuery.isLoading}>
-                              Finding…
-                            </Show.If>
-                            <Show.Else>Directions</Show.Else>
-                          </Show>
-                        </Text>
-                      </Pressable>
-                    </Show.Else>
-                  </Show>
-                </View>
-              </Show.Else>
-            </Show>
+                  <View className="mt-7 flex-row gap-3">
+                    <Pressable
+                      // Routes first, then the pin on the next tap.
+                      onPress={clearStep}
+                      className="h-12 flex-1 items-center justify-center rounded-full bg-red-50 active:opacity-80"
+                    >
+                      <Text className="font-helvetica text-base text-red-600">
+                        Clear
+                      </Text>
+                    </Pressable>
+                    {/* Directions until routes are shown, then Start. */}
+                    <Show>
+                      <Show.If isTrue={!!routeQuery.data}>
+                        <Pressable
+                          // No name or phone yet: fill in the profile first.
+                          onPress={
+                            hasProfile
+                              ? startTrip
+                              : () => router.push("/profile")
+                          }
+                          className="h-12 flex-1 flex-row items-center justify-center gap-2 rounded-full bg-brand-black active:opacity-80"
+                        >
+                          <Navigation
+                            size={18}
+                            color="#FFFFFF"
+                            strokeWidth={1.75}
+                          />
+                          <Text className="font-helvetica text-base text-brand-white">
+                            Start
+                          </Text>
+                        </Pressable>
+                      </Show.If>
+                      <Show.Else>
+                        <Pressable
+                          onPress={showDirections}
+                          // Any request running (first load, refresh or retry).
+                          disabled={routeQuery.isFetching}
+                          className="h-12 flex-1 flex-row items-center justify-center gap-2 rounded-full bg-brand-black active:opacity-80"
+                        >
+                          <Route size={18} color="#FFFFFF" strokeWidth={1.75} />
+                          <Text className="font-helvetica text-base text-brand-white">
+                            <Show>
+                              <Show.If isTrue={routeQuery.isLoading}>
+                                Finding…
+                              </Show.If>
+                              <Show.Else>Directions</Show.Else>
+                            </Show>
+                          </Text>
+                        </Pressable>
+                      </Show.Else>
+                    </Show>
+                  </View>
+                </Show.Else>
+              </Show>
+            </View>
           </BottomSheet.Content>
         </TripPortalBridge>
       </BottomSheet.Portal>

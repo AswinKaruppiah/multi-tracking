@@ -1,8 +1,8 @@
 import * as Location from "expo-location";
-import { useToast } from "heroui-native";
 import { createContext, useCallback, useMemo, useState } from "react";
 import { Linking, Platform, ToastAndroid } from "react-native";
 
+import useAppToast from "@/hooks/useAppToast";
 import { bearingDegrees, distanceMeters } from "@/utils/geo";
 
 export const LocationContext = createContext(null);
@@ -33,7 +33,7 @@ export function LocationProvider({ children }) {
   const [userSpeed, setUserSpeed] = useState(null);
   // True while waiting on the GPS fix, which can take a few seconds.
   const [locating, setLocating] = useState(false);
-  const { toast } = useToast();
+  const { toast } = useAppToast();
 
   // Keeps userLngLat live as the user moves. Returns a function that stops it,
   // so a screen can use it directly as its effect: useEffect(() => watchUser(), []).
