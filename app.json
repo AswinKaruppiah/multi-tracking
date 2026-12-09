@@ -47,7 +47,8 @@
         {
           "locationWhenInUsePermission": "Allow tracking to use your location to show you on the map."
         }
-      ]
+      ],
+      "expo-sqlite"
     ],
     "experiments": {
       "reactCompiler": true

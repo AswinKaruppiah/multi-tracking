@@ -11,6 +11,7 @@ export default function ProfileField({
   keyboardType,
   value,
   onChangeText,
+  maxLength,
   error,
 }) {
   return (
@@ -27,6 +28,7 @@ export default function ProfileField({
           keyboardType={keyboardType}
           value={value}
           onChangeText={onChangeText}
+          maxLength={maxLength}
           placeholderTextColor="rgba(0,0,0,0.3)"
           className="h-full flex-1 font-helvetica text-base text-brand-black"
         />

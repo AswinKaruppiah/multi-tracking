@@ -1,0 +1,47 @@
+import Storage from "expo-sqlite/kv-store";
+import { useToast } from "heroui-native";
+import { useCallback, useState } from "react";
+
+const PROFILE_KEY = "profile";
+const EMPTY_PROFILE = { name: "", phone: "" };
+
+// The stored profile, or empty if none is saved yet (or it can't be read).
+function readProfile() {
+  try {
+    const stored = Storage.getItemSync(PROFILE_KEY);
+    return stored ? { ...EMPTY_PROFILE, ...JSON.parse(stored) } : EMPTY_PROFILE;
+  } catch {
+    return EMPTY_PROFILE;
+  }
+}
+
+// The user's profile ({ name, phone }), kept on the phone. Read once, right
+// away (no loading state); saveProfile stores a new one and shows a toast
+// saying whether it worked.
+export default function useProfile() {
+  const [profile, setProfile] = useState(readProfile);
+  const { toast } = useToast();
+
+  const saveProfile = useCallback(
+    (next) => {
+      try {
+        Storage.setItemSync(PROFILE_KEY, JSON.stringify(next));
+        setProfile(next);
+        toast.show({
+          variant: "success",
+          label: "Profile saved",
+          description: "Your name and phone number are updated.",
+        });
+      } catch {
+        toast.show({
+          variant: "danger",
+          label: "Couldn't save profile",
+          description: "Something went wrong while saving. Please try again.",
+        });
+      }
+    },
+    [toast],
+  );
+
+  return { profile, saveProfile };
+}

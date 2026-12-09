@@ -2,19 +2,32 @@ import { Phone, User } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
+import useProfile from "@/hooks/useProfile";
+
 import ProfileField from "./ProfileField";
 import ProfileHeader from "./ProfileHeader";
 
 // Digits only, with an optional + at the start for the country code.
 const PHONE_PATTERN = /^\+?\d*$/;
+// Longest display name, in characters.
+const NAME_MAX_LENGTH = 30;
 
 // The Profile tab: display name and phone number boxes, with Save at the
-// bottom. UI only.
+// bottom, which stores them on the phone.
 export default function ProfileView() {
-  const [phone, setPhone] = useState("");
+  // The boxes start with what's stored on the phone.
+  const { profile: saved, saveProfile } = useProfile();
+  const [name, setName] = useState(saved.name);
+  const [phone, setPhone] = useState(saved.phone);
   const phoneError = PHONE_PATTERN.test(phone)
     ? null
     : "Use only numbers";
+
+  // Save only when both are filled in, something changed and there's no
+  // error.
+  const filled = name.trim() !== "" && phone !== "";
+  const changed = name !== saved.name || phone !== saved.phone;
+  const canSave = filled && changed && !phoneError;
 
   return (
     <View className="flex-1 bg-brand-white px-6 pt-safe">
@@ -25,6 +38,9 @@ export default function ProfileView() {
           label="Display name"
           Icon={User}
           placeholder="Enter your display name"
+          value={name}
+          onChangeText={setName}
+          maxLength={NAME_MAX_LENGTH}
         />
         <ProfileField
           label="Phone number"
@@ -40,7 +56,13 @@ export default function ProfileView() {
       {/* Pushes Save to the bottom, just above the tab bar. */}
       <View className="flex-1" />
 
-      <Pressable className="mb-12 h-14 items-center justify-center rounded-full bg-brand-black active:opacity-80">
+      <Pressable
+        disabled={!canSave}
+        onPress={() => saveProfile({ name, phone })}
+        className={`mb-12 h-14 items-center justify-center rounded-full bg-brand-black active:opacity-80 ${
+          canSave ? "" : "opacity-30"
+        }`}
+      >
         <Text className="font-helvetica-medium text-lg text-brand-white">
           Save
         </Text>
