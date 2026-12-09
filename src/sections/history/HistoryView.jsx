@@ -4,7 +4,8 @@ import {
   MapPin,
   TriangleAlert,
 } from "lucide-react-native";
-import { ScrollView, Text, View } from "react-native";
+import { router } from "expo-router";
+import { Pressable, ScrollView, Text, View } from "react-native";
 
 import EmptyState from "@/components/EmptyState";
 import useHistory from "@/hooks/useHistory";
@@ -61,11 +62,17 @@ export default function HistoryView() {
 
 // One trip: a pin in a circle; the place name with when it was started;
 // the pin's coordinates under them.
+// Tapping it goes back to the map with a pin there.
 function TripRow({ name, lngLat, startedAt }) {
   const [lng, lat] = lngLat;
+  const openOnMap = () =>
+    router.dismissTo({ pathname: "/trip", params: { lng, lat, name } });
 
   return (
-    <View className="flex-row items-center gap-4 rounded-3xl bg-black/[0.04] p-4">
+    <Pressable
+      onPress={openOnMap}
+      className="flex-row items-center gap-4 rounded-3xl bg-black/[0.04] p-4 active:opacity-70"
+    >
       <View className="h-11 w-11 items-center justify-center rounded-full bg-brand-white">
         <MapPin size={20} color="rgba(0,0,0,0.6)" strokeWidth={1.75} />
       </View>
@@ -94,6 +101,6 @@ function TripRow({ name, lngLat, startedAt }) {
           </Text>
         </View>
       </View>
-    </View>
+    </Pressable>
   );
 }

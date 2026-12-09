@@ -6,6 +6,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { useLocalSearchParams } from "expo-router";
 import { useSharedValue } from "react-native-reanimated";
 
 import { DEFAULT_CENTER } from "@/constants/map";
@@ -120,6 +121,23 @@ export function TripProvider({ children }) {
     },
     [started, clearRoutes],
   );
+
+  // A History card opens the map with its place in the params: pin it, the
+  // same as a dropped pin. Not during a trip (the pin is locked then).
+  // Done while rendering, once per new set of params.
+  const { lng, lat, name } = useLocalSearchParams();
+  const placeParams = lng != null && lat != null ? `${lng},${lat},${name}` : null;
+  const [shownParams, setShownParams] = useState(null);
+  if (placeParams !== shownParams) {
+    setShownParams(placeParams);
+    if (placeParams && !started) {
+      clearRoutes();
+      setDestination({
+        name: name ?? "Dropped pin",
+        lngLat: [Number(lng), Number(lat)],
+      });
+    }
+  }
 
   const clearDestination = useCallback(() => {
     clearRoutes();
