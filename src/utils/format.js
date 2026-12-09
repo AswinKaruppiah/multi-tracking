@@ -13,6 +13,31 @@ export function formatDuration(seconds) {
   return rest ? `${hours} h ${rest} min` : `${hours} h`;
 }
 
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+// A timestamp (ms) → "9 Dec, 8:57 pm", in the phone's time zone.
+export function formatDateTime(timestamp) {
+  const date = new Date(timestamp);
+  const hours = date.getHours();
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+  const hour12 = hours % 12 || 12;
+  const period = hours < 12 ? "am" : "pm";
+  return `${date.getDate()} ${MONTHS[date.getMonth()]}, ${hour12}:${minutes} ${period}`;
+}
+
 // 11.7 (m/s, from GPS) → "42 km/h"
 export function formatSpeed(metersPerSecond) {
   return `${Math.round(metersPerSecond * 3.6)} km/h`;

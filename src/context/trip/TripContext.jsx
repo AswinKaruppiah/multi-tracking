@@ -11,6 +11,7 @@ import { useSharedValue } from "react-native-reanimated";
 import { DEFAULT_CENTER } from "@/constants/map";
 import { DEFAULT_TRAVEL_MODE } from "@/constants/travelModes";
 import useArrival from "@/hooks/useArrival";
+import useHistory from "@/hooks/useHistory";
 import useRoute from "@/hooks/useRoute";
 import useRouteProgress from "@/hooks/useRouteProgress";
 import useTripCamera from "@/hooks/useTripCamera";
@@ -46,6 +47,9 @@ export function TripProvider({ children }) {
   // How the user travels: an ORS profile like "driving-car".
   const [mode, setMode] = useState(DEFAULT_TRAVEL_MODE);
 
+  // Each Start goes into the History tab's list.
+  const { addTrip } = useHistory();
+
   // True once Start is tapped; Stop or a cleared pin ends it.
   const [started, setStarted] = useState(false);
 
@@ -68,7 +72,9 @@ export function TripProvider({ children }) {
     if (!(await locateUser())) return;
     setStarted(true);
     setFollowing(true);
-  }, [locateUser]);
+    // Saved to History in the background; doesn't hold up the trip.
+    addTrip(destination);
+  }, [locateUser, addTrip, destination]);
   // Stop mid-way: routes are fetched again from where the user is now (the
   // cached ones are kept if they've moved less than 100 m).
   const stopTrip = useCallback(() => {
