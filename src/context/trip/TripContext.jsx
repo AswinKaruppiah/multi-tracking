@@ -69,7 +69,17 @@ export function TripProvider({ children }) {
     setStarted(true);
     setFollowing(true);
   }, [locateUser]);
-  const stopTrip = useCallback(() => setStarted(false), []);
+  // Stop mid-way: routes are fetched again from where the user is now (the
+  // cached ones are kept if they've moved less than 100 m).
+  const stopTrip = useCallback(() => {
+    setStarted(false);
+    requestRoutes();
+  }, [requestRoutes]);
+  // End trip at the destination: the routes go, the pin stays.
+  const endTrip = useCallback(() => {
+    setStarted(false);
+    clearRoutes();
+  }, [clearRoutes]);
   const pauseFollow = useCallback(() => setFollowing(false), []);
 
   // Distance and time left during the trip, live from GPS, the part of the
@@ -208,6 +218,7 @@ export function TripProvider({ children }) {
       started,
       startTrip,
       stopTrip,
+      endTrip,
       remaining, // { distance, duration } left, or null
       ahead, // [lng, lat] points of the route still ahead, or null
       onRouteLngLat, // the user's spot on the route line, or null when off it
@@ -239,6 +250,7 @@ export function TripProvider({ children }) {
       started,
       startTrip,
       stopTrip,
+      endTrip,
       remaining,
       ahead,
       onRouteLngLat,

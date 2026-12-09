@@ -16,15 +16,22 @@ import { formatDistance, formatDuration, formatSpeed } from "@/utils/format";
 // current speed, with Stop beside them. Once the user reaches the destination: "You&rsquo;ve arrived" and
 // End trip instead — the trip only ends when they tap it.
 export default function TripSummary() {
-  const { routeQuery, selectedRoute, remaining, speed, arrived, stopTrip } =
-    useTrip();
+  const {
+    routeQuery,
+    selectedRoute,
+    remaining,
+    speed,
+    arrived,
+    stopTrip,
+    endTrip,
+  } = useTrip();
   const route = routeQuery.data?.routes[selectedRoute];
   if (!route) return null;
 
   return (
     <Show>
       <Show.If isTrue={arrived}>
-        <Arrived onEnd={stopTrip} />
+        <Arrived onEnd={endTrip} />
       </Show.If>
       <Show.Else>
         <Remaining {...(remaining ?? route)} speed={speed} onStop={stopTrip} />
