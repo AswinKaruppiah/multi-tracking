@@ -1,16 +1,16 @@
 {
   "expo": {
-    "name": "tracking",
+    "name": "CrewMap",
     "slug": "tracking",
     "owner": "aswinths-team",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "tracking",
+    "scheme": "crewmap",
     "userInterfaceStyle": "light",
     "ios": {
       "icon": "./assets/expo.icon",
-      "bundleIdentifier": "com.tracking.app"
+      "bundleIdentifier": "com.crewmap.app"
     },
     "android": {
       "adaptiveIcon": {
@@ -20,7 +20,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.tracking.app",
+      "package": "com.crewmap.app",
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION"
@@ -45,7 +45,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Allow tracking to use your location to show you on the map."
+          "locationWhenInUsePermission": "Allow CrewMap to use your location to show you on the map."
         }
       ],
       "expo-sqlite"
