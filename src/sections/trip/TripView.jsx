@@ -6,6 +6,7 @@ import MapButtons from "./controls/MapButtons";
 import ExitConfirm from "./ExitConfirm";
 import TripMap from "./map/TripMap";
 import DestinationSheet from "./sheet/DestinationSheet";
+import TripLogo from "./TripLogo";
 
 // The trip screen: the map, its buttons and the destination sheet. They share
 // state through TripProvider instead of props.
@@ -26,6 +27,7 @@ function TripLayout() {
       onLayout={(event) => screenHeight.set(event.nativeEvent.layout.height)}
     >
       <TripMap />
+      <TripLogo />
       <MapButtons />
       <DestinationSheet />
       <ExitConfirm />
