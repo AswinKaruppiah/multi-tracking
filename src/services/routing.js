@@ -1,111 +1,48 @@
-// OpenRouteService: OpenStreetMap-based routing. Free plan, needs an API key
-// (EXPO_PUBLIC_ORS_API_KEY in .env.local). The key ships inside the app, so
-// move these calls behind our own backend before release.
-// api.heigit.org replaces the deprecated api.openrouteservice.org, and only
-// it gives the key its full quota (2000/day; the old domain allows 200).
-const ORS_URL = "https://api.heigit.org/openrouteservice/v2/directions";
-const ORS_API_KEY = process.env.EXPO_PUBLIC_ORS_API_KEY;
+// Road routes from our backend (crew_up-backend), which asks
+// OpenRouteService with its key — the key never ships in the app. All the
+// route logic (alternatives, the reroute direction) lives there too.
+const ROUTES_URL = `${process.env.EXPO_PUBLIC_API_URL}/api/routes`;
 
-// The main route plus at most one alternative that shares no more than 60%
-// of its road with it — so the two are never the same road. (With 3, the two
-// alternatives could be almost identical to each other: ORS only compares
-// each with the main route.) ORS allows this only for routes under 100 km.
-const ALTERNATIVES = { target_count: 2, share_factor: 0.6, weight_factor: 1.6 };
-// ORS's error code for "too long for alternative routes".
-const TOO_LONG_FOR_ALTERNATIVES = 2004;
-// How far (degrees, either side) a rerouted start may turn from the way the
-// user is going: enough for a curve, not for turning around.
-const COURSE_DEVIATION = 45;
+// Marks an error as "never reached the routes", worth one more try.
+const networkError = (error) => Object.assign(error, { isNetworkError: true });
 
-async function request(profile, body) {
-  let response;
-  try {
-    response = await fetch(`${ORS_URL}/${profile}/geojson`, {
-      method: "POST",
-      headers: {
-        Authorization: ORS_API_KEY,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(body),
-    });
-  } catch (error) {
-    // fetch itself failed: no connection, timeout. Marked so it can be retried.
-    error.isNetworkError = true;
-    throw error;
-  }
-  return { ok: response.ok, data: await response.json() };
-}
-
-// The main route plus an alternative; a long trip (no alternatives allowed)
-// asks again for just the one route. `bearings` (optional) is ORS's
-// [[direction, allowed deviation], ...], one pair per point.
-async function requestRoutes(profile, coordinates, bearings) {
-  const body = { coordinates, ...(bearings && { bearings }) };
-  const result = await request(profile, {
-    ...body,
-    alternative_routes: ALTERNATIVES,
-  });
-  if (result.data.error?.code === TOO_LONG_FOR_ALTERNATIVES) {
-    return request(profile, body);
-  }
-  return result;
-}
-
-// True if the request never reached ORS (worth one more try). ORS's own
-// errors (no road nearby, bad key, quota used up) would fail the same again.
+// True if the request never got routes back because the backend or ORS
+// couldn't be reached (worth one more try). ORS's own errors (no road
+// nearby, quota used up) would fail the same again.
 export const isNetworkError = (error) => error?.isNetworkError === true;
 
 // Routes between two [lng, lat] points. `profile` is an ORS profile:
-// "driving-car", "cycling-regular", "foot-walking", ...
-// Resolves to { routes, bounds }, or throws. The first route is ORS's best;
+// "driving-car", "cycling-regular", "foot-walking".
+// Resolves to { routes, bounds }, or throws. The first route is the best;
 // each is { geometry, distance (m), duration (s), steps }. `bounds` covers
 // them all.
 //
 // `course` (degrees from north, optional): the way the user is already
 // travelling, so the route starts in that direction instead of turning them
-// around (e.g. on the far side of a divided road). If no route starts that
-// way (a dead end), it's asked again without it.
+// around.
 export async function fetchRoutes(
   start,
   end,
   profile = "driving-car",
   course = null,
 ) {
-  const coordinates = [start, end];
-  let { ok, data } = await requestRoutes(
-    profile,
-    coordinates,
-    course == null
-      ? null
-      : [
-          [Math.round(course), COURSE_DEVIATION],
-          [0, 180], // any direction at the pin
-        ],
-  );
-  if (course != null && (!ok || !data.features?.length)) {
-    ({ ok, data } = await requestRoutes(profile, coordinates, null));
+  let response;
+  try {
+    response = await fetch(ROUTES_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ start, end, profile, course }),
+    });
+  } catch (error) {
+    // No connection, or the backend is down.
+    throw networkError(error);
   }
 
-  // Errors come back as { error: { code, message } } with a non-200 status.
-  if (!ok || !data.features?.length) {
-    throw new Error(data.error?.message ?? "No route found");
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.error ?? "No route found");
+    // 502: the backend couldn't reach ORS.
+    throw response.status === 502 ? networkError(error) : error;
   }
-
-  return {
-    routes: data.features.map((feature) => ({
-      geometry: feature.geometry, // GeoJSON LineString
-      distance: feature.properties.summary.distance,
-      duration: feature.properties.summary.duration,
-      // ORS sends these by default (instructions: true). Each step covers
-      // geometry points wayPoints[0]..wayPoints[1]; used for the time left.
-      steps: (feature.properties.segments ?? []).flatMap((segment) =>
-        segment.steps.map((step) => ({
-          distance: step.distance,
-          duration: step.duration,
-          wayPoints: step.way_points,
-        })),
-      ),
-    })),
-    bounds: data.bbox, // [west, south, east, north]
-  };
+  return data;
 }

@@ -8,9 +8,9 @@ import { copyToClipboard } from "@/utils/clipboard";
 
 import RoomCodeLoading from "./RoomCodeLoading";
 
-// Row under the running trip's Stop. Tap Create room: a skeleton while the
-// code is made, then the room code for friends to join with. A failure shows
-// a toast and the row can be tapped again.
+// Row under the running trip's Stop. Tap Create room: a skeleton while the code is made, then
+// the room code for friends to join with. A failure shows a toast and the
+// row can be tapped again.
 export default function ShareWithFriends() {
   const { createRoom, code, isPending } = useCreateRoom();
 
@@ -51,7 +51,7 @@ function CreateRoom({ onPress }) {
           numberOfLines={1}
           className="font-helvetica text-sm text-black/50"
         >
-          Let friends follow this trip live
+          Friends join and head to this pin
         </Text>
       </View>
       <ChevronRight size={18} color="rgba(0,0,0,0.45)" strokeWidth={1.75} />
@@ -59,8 +59,7 @@ function CreateRoom({ onPress }) {
   );
 }
 
-// Also shown before Start, after a rejoin (see RejoinRoom).
-export function RoomCode({ code }) {
+function RoomCode({ code }) {
   const { toast } = useAppToast();
 
   return (

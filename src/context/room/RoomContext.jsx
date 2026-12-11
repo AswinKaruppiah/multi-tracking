@@ -21,16 +21,27 @@ const RoomContext = createContext(null);
 const log = (...args) =>
   console.log(`[room] ${new Date().toISOString().slice(11, 23)}`, ...args);
 
+// Kept outside the component on purpose: socket.volatile is a getter that
+// marks the next emit as droppable. Inside the component the React Compiler
+// reads it on every render, which made the next room:create get dropped.
+const emitVolatile = (socket, event, data) => socket.volatile.emit(event, data);
+
 // The room this phone is in, kept live over a socket. Read it with useRoom().
-//   room        { code, members: [{ name, phone, host, isActive }] } or null
+//   room        { code, destination: { name, lngLat },
+//                 members: [{ name, phone, host, isActive }],
+//                 trip, live } or null — `destination` is the creator's pin — `trip` and `live` come from the
+//                 host (see useShareTrip)
 //   session     { code, name, phone } of the room we're in, or null (in
 //               memory only; closing the app forgets it — rejoin from the
 //               Room tab's recent rooms)
 //   isHost      this phone created the room
-//   connected   the socket is connected right now
-//   createRoom({ name, phone }), joinRoom({ code, name, phone })
+//   connected   in the room and connected right now (false while
+//               reconnecting)
+//   createRoom({ name, phone, destination }), joinRoom({ code, name, phone })
 //               resolve to the room, or throw an Error for a toast
 //   leaveRoom() leave and forget the room
+//   shareTrip(trip), shareLocation(live)
+//               host only: send the trip / latest position to the room
 export function RoomProvider({ children }) {
   // Not connected until we create or join a room.
   const [socket] = useState(() =>
@@ -81,10 +92,11 @@ export function RoomProvider({ children }) {
   );
 
   const createRoom = useCallback(
-    async ({ name, phone }) => {
-      const created = await send("room:create", { name, phone });
+    async ({ name, phone, destination }) => {
+      const created = await send("room:create", { name, phone, destination });
       saveSession({ code: created.code, name, phone });
       setRoom(created);
+      setConnected(true);
       addRoom(created, phone);
       return created;
     },
@@ -96,6 +108,7 @@ export function RoomProvider({ children }) {
       const joined = await send("room:join", { code, name, phone });
       saveSession({ code, name, phone });
       setRoom(joined);
+      setConnected(true);
       addRoom(joined, phone);
       return joined;
     },
@@ -110,6 +123,27 @@ export function RoomProvider({ children }) {
     socket.disconnect();
   }, [socket, saveSession]);
 
+  // Host only (the server ignores anyone else). The trip is sent on Start
+  // and reroute; the position every ~2 s — volatile: if the connection is
+  // down, it's dropped instead of queued (a newer one is coming anyway).
+  const shareTrip = useCallback(
+    (trip) => {
+      log("share trip:", trip.destination.name, trip.route.length, "points", {
+        connected: socket.connected,
+      });
+      socket.emit("trip:update", trip);
+    },
+    [socket],
+  );
+
+  const shareLocation = useCallback(
+    (live) => {
+      log("share location:", live.lngLat, { connected: socket.connected });
+      emitVolatile(socket, "location:update", live);
+    },
+    [socket],
+  );
+
   useEffect(() => {
     let retry;
 
@@ -122,6 +156,7 @@ export function RoomProvider({ children }) {
       log("rejoin", current.code);
       try {
         setRoom(await send("room:join", current));
+        setConnected(true);
       } catch (error) {
         log("rejoin failed, retry in 3 s:", error.message);
         retry = setTimeout(rejoin, 3_000);
@@ -130,7 +165,6 @@ export function RoomProvider({ children }) {
 
     const onConnect = () => {
       log("connected", socket.id);
-      setConnected(true);
       rejoin();
     };
     const onDisconnect = (reason) => {
@@ -146,6 +180,14 @@ export function RoomProvider({ children }) {
       );
       setRoom((r) => r && { ...r, members });
     };
+    const onTrip = (trip) => {
+      log("trip received:", trip.destination.name, trip.route.length, "points");
+      setRoom((r) => r && { ...r, trip });
+    };
+    const onLocation = (live) => {
+      log("location received:", live.lngLat);
+      setRoom((r) => r && { ...r, live });
+    };
     // The connection underneath the socket (reconnect attempts, errors).
     const onReconnectAttempt = (attempt) => log("reconnect attempt", attempt);
     const onManagerError = (error) => log("manager error:", error.message);
@@ -154,6 +196,8 @@ export function RoomProvider({ children }) {
     socket.on("disconnect", onDisconnect);
     socket.on("connect_error", onConnectError);
     socket.on("room:members", onMembers);
+    socket.on("trip:updated", onTrip);
+    socket.on("location:updated", onLocation);
     socket.io.on("reconnect_attempt", onReconnectAttempt);
     socket.io.on("error", onManagerError);
 
@@ -163,6 +207,8 @@ export function RoomProvider({ children }) {
       socket.off("disconnect", onDisconnect);
       socket.off("connect_error", onConnectError);
       socket.off("room:members", onMembers);
+      socket.off("trip:updated", onTrip);
+      socket.off("location:updated", onLocation);
       socket.io.off("reconnect_attempt", onReconnectAttempt);
       socket.io.off("error", onManagerError);
       socket.disconnect();
@@ -181,8 +227,20 @@ export function RoomProvider({ children }) {
       createRoom,
       joinRoom,
       leaveRoom,
+      shareTrip,
+      shareLocation,
     }),
-    [room, session, isHost, connected, createRoom, joinRoom, leaveRoom],
+    [
+      room,
+      session,
+      isHost,
+      connected,
+      createRoom,
+      joinRoom,
+      leaveRoom,
+      shareTrip,
+      shareLocation,
+    ],
   );
 
   return <RoomContext.Provider value={value}>{children}</RoomContext.Provider>;

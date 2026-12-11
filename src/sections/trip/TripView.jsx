@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { BackHandler, View } from "react-native";
 
 import { TripProvider, useTrip } from "@/context/trip/TripContext";
+import useShareTrip from "@/hooks/useShareTrip";
 
 import MapButtons from "./controls/MapButtons";
 import ExitConfirm from "./ExitConfirm";
@@ -23,6 +24,8 @@ export default function TripView() {
 function TripLayout() {
   const { screenHeight, destination, started, clearStep } = useTrip();
   const [exitOpen, setExitOpen] = useState(false);
+  // Hosting a room during the trip: send it and the position to friends.
+  useShareTrip();
 
   // Android back on the map, when there's no screen behind it (back would
   // leave the app). During a trip it does nothing; the user taps Stop.
