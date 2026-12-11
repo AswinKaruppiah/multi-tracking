@@ -1,29 +1,12 @@
-import { router, useFocusEffect } from "expo-router";
 import { Dialog } from "heroui-native";
 import { LogOut, Map as MapIcon } from "lucide-react-native";
-import { useCallback, useState } from "react";
 import { BackHandler, Pressable, Text, View } from "react-native";
 
-// Android back on the map, when there's no screen behind it (back would
-// leave the app): ask first. Only while the map is the screen on show; on
-// other tabs back works as usual.
-export default function ExitConfirm() {
-  const [open, setOpen] = useState(false);
+// HeroUI's dialog closes in 150ms; a little extra so it's fully gone.
+const CLOSE_ANIMATION_MS = 200;
 
-  useFocusEffect(
-    useCallback(() => {
-      const subscription = BackHandler.addEventListener(
-        "hardwareBackPress",
-        () => {
-          if (router.canGoBack()) return false; // normal back
-          setOpen(true);
-          return true; // handled: don't leave yet
-        },
-      );
-      return () => subscription.remove();
-    }, []),
-  );
-
+// "Leave the app?" dialog. TripView opens it from Android back.
+export default function ExitConfirm({ open, setOpen }) {
   return (
     <Dialog isOpen={open} onOpenChange={setOpen}>
       <Dialog.Portal>
@@ -56,10 +39,12 @@ export default function ExitConfirm() {
             </Pressable>
             <Pressable
               onPress={() => {
-                // Close first: exitApp often only sends the app to the
-                // background, and it would come back with the dialog open.
+                // Close, then exit once the close animation has played.
+                // exitApp often only sends the app to the background, which
+                // pauses animations; exiting mid-close left the dialog
+                // closing when the app came back.
                 setOpen(false);
-                BackHandler.exitApp();
+                setTimeout(BackHandler.exitApp, CLOSE_ANIMATION_MS);
               }}
               className="h-14 w-full flex-row items-center justify-center gap-2 rounded-full bg-red-50 active:opacity-80"
             >

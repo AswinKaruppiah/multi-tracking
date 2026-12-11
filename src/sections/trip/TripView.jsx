@@ -1,4 +1,6 @@
-import { View } from "react-native";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
+import { BackHandler, View } from "react-native";
 
 import { TripProvider, useTrip } from "@/context/trip/TripContext";
 
@@ -19,7 +21,29 @@ export default function TripView() {
 }
 
 function TripLayout() {
-  const { screenHeight } = useTrip();
+  const { screenHeight, destination, started, clearStep } = useTrip();
+  const [exitOpen, setExitOpen] = useState(false);
+
+  // Android back on the map, when there's no screen behind it (back would
+  // leave the app). During a trip it does nothing; the user taps Stop.
+  // While the sheet is open, back works like its X: the routes first, then
+  // the pin. Once the sheet is closed, it asks before leaving. Only while
+  // the map is the screen on show; on other tabs back works as usual.
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = BackHandler.addEventListener(
+        "hardwareBackPress",
+        () => {
+          if (router.canGoBack()) return false; // normal back
+          if (started) return true; // ignored: Stop ends the trip
+          if (destination) clearStep();
+          else setExitOpen(true);
+          return true; // handled: don't leave yet
+        },
+      );
+      return () => subscription.remove();
+    }, [destination, started, clearStep]),
+  );
 
   return (
     <View
@@ -30,7 +54,7 @@ function TripLayout() {
       <TripLogo />
       <MapButtons />
       <DestinationSheet />
-      <ExitConfirm />
+      <ExitConfirm open={exitOpen} setOpen={setExitOpen} />
     </View>
   );
 }
