@@ -1,13 +1,15 @@
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import logo from "@/assets/logo/logo.png";
+
 // CrewMap logo in the top-left corner of the trip map.
 export default function TripLogo() {
   const insets = useSafeAreaInsets();
 
   return (
     <Image
-      source={require("@/assets/logo/logo.png")}
+      source={logo}
       style={{
         position: "absolute",
         top: insets.top + 12,

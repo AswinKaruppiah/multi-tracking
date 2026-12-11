@@ -1,6 +1,6 @@
-import { router } from "expo-router";
+import { router, useIsFocused } from "expo-router";
 import { BottomSheet } from "heroui-native";
-import { Navigation, Route } from "lucide-react-native";
+import { Navigation, Route, X } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
@@ -16,7 +16,7 @@ import TravelModePicker from "./TravelModePicker";
 import TripSummary from "./TripSummary";
 
 // Bottom sheet for the chosen destination. Opens when a pin is dropped;
-// tapping Clear removes the pin. Pick how to travel, then
+// tapping X (top right) removes the pin. Pick how to travel, then
 // Directions draws the routes from the user to here, listed below the modes.
 // No overlay, so the map behind stays usable.
 export default function DestinationSheet() {
@@ -33,6 +33,9 @@ export default function DestinationSheet() {
     setSheetHeight,
   } = trip;
   const { hasProfile } = useProfile();
+  // The sheet draws in a portal above every screen, so hide it while another
+  // tab (Profile, Room, History) is open on top of the trip screen.
+  const isFocused = useIsFocused();
 
   // Remember the last place, so the text stays while the sheet slides away.
   const [place, setPlace] = useState(destination);
@@ -40,9 +43,10 @@ export default function DestinationSheet() {
 
   return (
     <BottomSheet
-      isOpen={!!destination}
-      // Swiped down: remove the pin too.
-      onOpenChange={(open) => !open && clearDestination()}
+      isOpen={!!destination && isFocused}
+      // Swiped down: remove the pin too. Not when it closed because another
+      // tab opened; the pin stays for when the user comes back.
+      onOpenChange={(open) => !open && isFocused && clearDestination()}
     >
       <BottomSheet.Portal>
         {/* The portal draws outside TripProvider; pass the trip state in so
@@ -72,22 +76,36 @@ export default function DestinationSheet() {
                   <TripSummary />
                 </Show.If>
                 <Show.Else>
-                  <BottomSheet.Title
-                    numberOfLines={1}
-                    className="font-helvetica-medium text-lg text-brand-black"
+                  {/* Place name and address; room on the right for the X. */}
+                  <View className="pr-12">
+                    <BottomSheet.Title
+                      numberOfLines={1}
+                      className="font-helvetica-medium text-lg text-brand-black"
+                    >
+                      {place?.name}
+                    </BottomSheet.Title>
+                    <Show>
+                      <Show.If isTrue={!!place?.address}>
+                        <BottomSheet.Description
+                          numberOfLines={1}
+                          className="mt-0.5 font-helvetica text-sm text-black/50"
+                        >
+                          {place?.address}
+                        </BottomSheet.Description>
+                      </Show.If>
+                    </Show>
+                  </View>
+                  {/* X (clear) in the sheet's top-right corner. Routes first,
+                      then the pin on the next tap. */}
+                  <Pressable
+                    onPress={clearStep}
+                    accessibilityRole="button"
+                    accessibilityLabel="Clear"
+                    hitSlop={8}
+                    className="absolute -top-2 -right-2 size-9 items-center justify-center rounded-full bg-black/5 active:opacity-60"
                   >
-                    {place?.name}
-                  </BottomSheet.Title>
-                  <Show>
-                    <Show.If isTrue={!!place?.address}>
-                      <BottomSheet.Description
-                        numberOfLines={1}
-                        className="mt-0.5 font-helvetica text-sm text-black/50"
-                      >
-                        {place?.address}
-                      </BottomSheet.Description>
-                    </Show.If>
-                  </Show>
+                    <X size={18} color="#000000" strokeWidth={2} />
+                  </Pressable>
 
                   <View className="mt-6 gap-2">
                     <TravelModePicker />
@@ -111,16 +129,7 @@ export default function DestinationSheet() {
                     </Show>
                   </View>
 
-                  <View className="mt-7 flex-row gap-3">
-                    <Pressable
-                      // Routes first, then the pin on the next tap.
-                      onPress={clearStep}
-                      className="h-12 flex-1 items-center justify-center rounded-full bg-red-50 active:opacity-80"
-                    >
-                      <Text className="font-helvetica text-base text-red-600">
-                        Clear
-                      </Text>
-                    </Pressable>
+                  <View className="mt-7 flex-row">
                     {/* Directions until routes are shown, then Start. */}
                     <Show>
                       <Show.If isTrue={!!routeQuery.data}>

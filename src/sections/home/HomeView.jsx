@@ -1,6 +1,9 @@
+import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { View } from "react-native";
+
+import logoWithBg from "@/assets/logo/logo-with-bg.png";
 
 import useUserLocation from "@/hooks/useUserLocation";
 
@@ -44,11 +47,18 @@ export default function HomeView() {
       <HomeHero userLngLat={userLngLat} />
       <View className="flex-[3] justify-between px-5 pt-5">
         <HomeIntro />
-        <View className="flex-row items-center gap-1">
+        <View className="flex-row items-center gap-3">
           <GetStartedButton
             onPress={handleGetStarted}
             loading={locating || starting}
             loadingText={locating ? "Finding location…" : "Opening map…"}
+          />
+          {/* CrewMap logo in a circle, as tall as the button (h-16 = 64). */}
+          <Image
+            source={logoWithBg}
+            style={{ width: 64, height: 64, borderRadius: 32 }}
+            contentFit="cover"
+            accessibilityLabel="CrewMap"
           />
         </View>
       </View>
