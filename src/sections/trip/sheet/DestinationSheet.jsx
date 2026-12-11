@@ -9,6 +9,7 @@ import { TripPortalBridge, useTrip } from "@/context/trip/TripContext";
 import useAppToast from "@/hooks/useAppToast";
 import useProfile from "@/hooks/useProfile";
 
+import RejoinRoom from "./RejoinRoom";
 import RouteError from "./RouteError";
 import RouteHint from "./RouteHint";
 import RouteOptions from "./RouteOptions";
@@ -179,6 +180,9 @@ export default function DestinationSheet() {
                       </Show.Else>
                     </Show>
                   </View>
+
+                  {/* Back into the last room hosted; hidden once started. */}
+                  <RejoinRoom />
                 </Show.Else>
               </Show>
             </View>

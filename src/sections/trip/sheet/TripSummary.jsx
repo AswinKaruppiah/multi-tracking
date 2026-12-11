@@ -8,6 +8,7 @@ import {
 import { Pressable, Text, View } from "react-native";
 
 import Show from "@/components/Show";
+import { useRoom } from "@/context/room/RoomContext";
 import { useTrip } from "@/context/trip/TripContext";
 import useProfile from "@/hooks/useProfile";
 import { formatDistance, formatDuration, formatSpeed } from "@/utils/format";
@@ -28,16 +29,34 @@ export default function TripSummary() {
     stopTrip,
     endTrip,
   } = useTrip();
+  // Stop and End trip also close the sharing: the host leaves their room.
+  const { isHost, leaveRoom } = useRoom();
   const route = routeQuery.data?.routes[selectedRoute];
   if (!route) return null;
+
+  const leaveIfHost = () => {
+    if (isHost) leaveRoom();
+  };
 
   return (
     <Show>
       <Show.If isTrue={arrived}>
-        <Arrived onEnd={endTrip} />
+        <Arrived
+          onEnd={() => {
+            endTrip();
+            leaveIfHost();
+          }}
+        />
       </Show.If>
       <Show.Else>
-        <Remaining {...(remaining ?? route)} speed={speed} onStop={stopTrip} />
+        <Remaining
+          {...(remaining ?? route)}
+          speed={speed}
+          onStop={() => {
+            stopTrip();
+            leaveIfHost();
+          }}
+        />
       </Show.Else>
     </Show>
   );

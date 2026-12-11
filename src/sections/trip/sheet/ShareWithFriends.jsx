@@ -59,7 +59,8 @@ function CreateRoom({ onPress }) {
   );
 }
 
-function RoomCode({ code }) {
+// Also shown before Start, after a rejoin (see RejoinRoom).
+export function RoomCode({ code }) {
   const { toast } = useAppToast();
 
   return (

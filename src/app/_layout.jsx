@@ -10,6 +10,7 @@ import { SafeAreaListener } from "react-native-safe-area-context";
 import { Uniwind } from "uniwind";
 
 import { LocationProvider } from "@/context/location/LocationContext";
+import { RoomProvider } from "@/context/room/RoomContext";
 import { queryClient } from "@/services/queryClient";
 import { satelliteStyleQuery } from "@/services/satelliteStyle";
 import { fonts } from "@/styles/fonts";
@@ -50,17 +51,21 @@ export default function RootLayout() {
             provider so sheets and dialogs, drawn in HeroUI's portal host
             inside it, can use TanStack too. */}
         <QueryClientProvider client={queryClient}>
-          <HeroUINativeProvider config={heroUIConfig}>
-            <LocationProvider>
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                  animation: "fade",
-                  contentStyle: { backgroundColor: colors.brand.gray },
-                }}
-              />
-            </LocationProvider>
-          </HeroUINativeProvider>
+          {/* The room this phone is in (live, over a socket). Also outside
+              HeroUI's provider, for the trip sheet's Create room. */}
+          <RoomProvider>
+            <HeroUINativeProvider config={heroUIConfig}>
+              <LocationProvider>
+                <Stack
+                  screenOptions={{
+                    headerShown: false,
+                    animation: "fade",
+                    contentStyle: { backgroundColor: colors.brand.gray },
+                  }}
+                />
+              </LocationProvider>
+            </HeroUINativeProvider>
+          </RoomProvider>
         </QueryClientProvider>
       </SafeAreaListener>
     </GestureHandlerRootView>
