@@ -12,6 +12,8 @@ import { useTrip } from "@/context/trip/TripContext";
 import useProfile from "@/hooks/useProfile";
 import { formatDistance, formatDuration, formatSpeed } from "@/utils/format";
 
+import ShareWithFriends from "./ShareWithFriends";
+
 // What the sheet shows once the trip is started: the time and distance left
 // (live from GPS; the route's full numbers until the first fix) and the
 // current speed, with Stop beside them. Once the user reaches the destination: "You&rsquo;ve arrived" and
@@ -43,44 +45,47 @@ export default function TripSummary() {
 
 function Remaining({ distance, duration, speed, onStop }) {
   return (
-    <View className="flex-row items-center gap-4">
-      <View className="flex-1 gap-1">
-        <Text
-          numberOfLines={1}
-          className="font-helvetica-medium text-2xl leading-7 text-brand-black"
-        >
-          {formatDuration(duration)}
-        </Text>
-        <View className="flex-row items-center gap-1.5">
-          <Route size={14} color="rgba(0,0,0,0.45)" strokeWidth={1.75} />
+    <View className="gap-5">
+      <View className="flex-row items-center gap-4">
+        <View className="flex-1 gap-1">
           <Text
             numberOfLines={1}
-            className="font-helvetica text-sm text-black/50"
+            className="font-helvetica-medium text-2xl leading-7 text-brand-black"
           >
-            {formatDistance(distance)}
+            {formatDuration(duration)}
           </Text>
-          {/* Hidden when the phone doesn't report a speed. */}
-          <Show>
-            <Show.If isTrue={speed != null}>
-              <Text className="font-helvetica text-sm text-black/30">·</Text>
-              <Gauge size={14} color="rgba(0,0,0,0.45)" strokeWidth={1.75} />
-              <Text
-                numberOfLines={1}
-                className="font-helvetica text-sm text-black/50"
-              >
-                {speed != null && formatSpeed(speed)}
-              </Text>
-            </Show.If>
-          </Show>
+          <View className="flex-row items-center gap-1.5">
+            <Route size={14} color="rgba(0,0,0,0.45)" strokeWidth={1.75} />
+            <Text
+              numberOfLines={1}
+              className="font-helvetica text-sm text-black/50"
+            >
+              {formatDistance(distance)}
+            </Text>
+            {/* Hidden when the phone doesn't report a speed. */}
+            <Show>
+              <Show.If isTrue={speed != null}>
+                <Text className="font-helvetica text-sm text-black/30">·</Text>
+                <Gauge size={14} color="rgba(0,0,0,0.45)" strokeWidth={1.75} />
+                <Text
+                  numberOfLines={1}
+                  className="font-helvetica text-sm text-black/50"
+                >
+                  {speed != null && formatSpeed(speed)}
+                </Text>
+              </Show.If>
+            </Show>
+          </View>
         </View>
+        <Pressable
+          onPress={onStop}
+          className="h-12 flex-row items-center justify-center gap-2 rounded-full bg-red-50 px-6 active:opacity-80"
+        >
+          <CircleStop size={18} color="#DC2626" strokeWidth={1.75} />
+          <Text className="font-helvetica text-base text-red-600">Stop</Text>
+        </Pressable>
       </View>
-      <Pressable
-        onPress={onStop}
-        className="h-12 flex-row items-center justify-center gap-2 rounded-full bg-red-50 px-6 active:opacity-80"
-      >
-        <CircleStop size={18} color="#DC2626" strokeWidth={1.75} />
-        <Text className="font-helvetica text-base text-red-600">Stop</Text>
-      </Pressable>
+      <ShareWithFriends />
     </View>
   );
 }
