@@ -17,7 +17,7 @@ const TABS = [
 
 // How far the bar's rounded top reaches up over the map, so the map shows
 // in its corners.
-const TAB_BAR_OVERLAP = 20;
+export const TAB_BAR_OVERLAP = 20;
 
 const ACTIVE_COLOR = "#000000";
 const INACTIVE_COLOR = "rgba(0,0,0,0.4)";

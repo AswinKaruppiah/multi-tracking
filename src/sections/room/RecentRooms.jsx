@@ -1,13 +1,21 @@
 import { ChevronRight, UsersRound } from "lucide-react-native";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
 
 import Show from "@/components/Show";
 import useRecentRooms from "@/hooks/useRecentRooms";
 import { formatDateTime } from "@/utils/format";
 
 // The last rooms this phone created or joined (up to 10), newest first.
-// Tapping one joins it again with its code.
-export default function RecentRooms({ onJoin, disabled }) {
+// Tapping one joins it again with its code; while it joins, a small loader
+// replaces its arrow. `joining` is what's joining right now (a room code,
+// "typed" for the Join button, or null) — any join disables the cards.
+export default function RecentRooms({ onJoin, joining }) {
   const { rooms } = useRecentRooms();
 
   return (
@@ -24,9 +32,10 @@ export default function RecentRooms({ onJoin, disabled }) {
             <Pressable
               key={room.code}
               onPress={() => onJoin(room.code)}
-              disabled={disabled}
+              disabled={!!joining}
               accessibilityRole="button"
               accessibilityLabel={`Join ${room.hostName}'s room ${room.code}`}
+              accessibilityState={{ busy: joining === room.code }}
               className="flex-row items-center gap-3 rounded-2xl bg-black/5 px-4 py-3 active:opacity-70"
             >
               <View className="h-10 w-10 items-center justify-center rounded-full bg-brand-white">
@@ -46,11 +55,18 @@ export default function RecentRooms({ onJoin, disabled }) {
                   {room.code} · {formatDateTime(room.joinedAt)}
                 </Text>
               </View>
-              <ChevronRight
-                size={18}
-                color="rgba(0,0,0,0.45)"
-                strokeWidth={1.75}
-              />
+              <Show>
+                <Show.If isTrue={joining === room.code}>
+                  <ActivityIndicator size="small" color="rgba(0,0,0,0.45)" />
+                </Show.If>
+                <Show.Else>
+                  <ChevronRight
+                    size={18}
+                    color="rgba(0,0,0,0.45)"
+                    strokeWidth={1.75}
+                  />
+                </Show.Else>
+              </Show>
             </Pressable>
           ))}
         </ScrollView>

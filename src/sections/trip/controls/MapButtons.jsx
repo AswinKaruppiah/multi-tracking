@@ -1,7 +1,8 @@
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTrip } from "@/context/trip/TripContext";
+
+import { TAB_BAR_OVERLAP } from "../TripTabBar";
 
 import LocateButton from "./LocateButton";
 import MapStyleButton from "./MapStyleButton";
@@ -14,9 +15,10 @@ import MapStyleButton from "./MapStyleButton";
 export default function MapButtons() {
   const { satellite, toggleSatellite, centerOnUser, sheetTop, screenHeight } =
     useTrip();
-  const insets = useSafeAreaInsets();
-  // Resting spot with no sheet: 20px above the home bar.
-  const bottom = insets.bottom + 20;
+  // Resting spot with no sheet: 20px above the tab bar. This screen ends at
+  // the tab bar, which already covers the home bar, but its rounded top
+  // reaches TAB_BAR_OVERLAP up over the map.
+  const bottom = TAB_BAR_OVERLAP + 20;
 
   const liftStyle = useAnimatedStyle(() => {
     const sheetHeight = screenHeight.get() - sheetTop.get();

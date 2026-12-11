@@ -45,7 +45,9 @@ export default function HomeView() {
   return (
     <View className="flex-1">
       <HomeHero userLngLat={userLngLat} />
-      <View className="flex-[3] justify-between px-5 pt-5">
+      {/* Sized to its content (the map takes the rest), so the button never
+          gets pushed off-screen on short phones or large font settings. */}
+      <View className="gap-6 px-5 pt-5">
         <HomeIntro />
         <View className="flex-row items-center gap-3">
           <GetStartedButton

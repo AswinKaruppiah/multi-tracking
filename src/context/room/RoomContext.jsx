@@ -16,6 +16,11 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
 const RoomContext = createContext(null);
 
+// Debug log for the room socket (shows in the Metro terminal): time, then
+// the message.
+const log = (...args) =>
+  console.log(`[room] ${new Date().toISOString().slice(11, 23)}`, ...args);
+
 // The room this phone is in, kept live over a socket. Read it with useRoom().
 //   room        { code, members: [{ name, phone, host, isActive }] } or null
 //   session     { code, name, phone } of the room we're in, or null (in
@@ -47,13 +52,28 @@ export function RoomProvider({ children }) {
   // can't be reached.
   const send = useCallback(
     async (event, data) => {
+      const started = Date.now();
+      log(`send ${event}`, data, {
+        connected: socket.connected,
+        id: socket.id,
+        inRoom: !!sessionRef.current,
+      });
       socket.connect();
       const reply = await socket
         .timeout(10_000)
         .emitWithAck(event, data)
-        .catch(() => {
+        .catch((error) => {
+          log(`${event} TIMEOUT after ${Date.now() - started}ms`, {
+            message: error?.message,
+            connected: socket.connected,
+            id: socket.id,
+          });
           throw new Error("Can't reach the server. Check your connection.");
         });
+      log(
+        `${event} reply after ${Date.now() - started}ms`,
+        reply.ok ? `ok ${reply.room.code}` : `error: ${reply.error}`,
+      );
       if (!reply.ok) throw new Error(reply.error);
       return reply.room;
     },
@@ -84,6 +104,7 @@ export function RoomProvider({ children }) {
 
   // Disconnecting is how the server knows we left.
   const leaveRoom = useCallback(() => {
+    log("leave room", sessionRef.current?.code);
     saveSession(null);
     setRoom(null);
     socket.disconnect();
@@ -98,32 +119,52 @@ export function RoomProvider({ children }) {
     async function rejoin() {
       const current = sessionRef.current;
       if (!current) return;
+      log("rejoin", current.code);
       try {
         setRoom(await send("room:join", current));
-      } catch {
+      } catch (error) {
+        log("rejoin failed, retry in 3 s:", error.message);
         retry = setTimeout(rejoin, 3_000);
       }
     }
 
     const onConnect = () => {
+      log("connected", socket.id);
       setConnected(true);
       rejoin();
     };
-    const onDisconnect = () => {
+    const onDisconnect = (reason) => {
+      log("disconnected:", reason);
       setConnected(false);
       clearTimeout(retry);
     };
-    const onMembers = (members) => setRoom((r) => r && { ...r, members });
+    const onConnectError = (error) => log("connect_error:", error.message);
+    const onMembers = (members) => {
+      log(
+        "members:",
+        members.map((m) => `${m.name}${m.isActive ? "" : " (offline)"}`),
+      );
+      setRoom((r) => r && { ...r, members });
+    };
+    // The connection underneath the socket (reconnect attempts, errors).
+    const onReconnectAttempt = (attempt) => log("reconnect attempt", attempt);
+    const onManagerError = (error) => log("manager error:", error.message);
 
     socket.on("connect", onConnect);
     socket.on("disconnect", onDisconnect);
+    socket.on("connect_error", onConnectError);
     socket.on("room:members", onMembers);
+    socket.io.on("reconnect_attempt", onReconnectAttempt);
+    socket.io.on("error", onManagerError);
 
     return () => {
       clearTimeout(retry);
       socket.off("connect", onConnect);
       socket.off("disconnect", onDisconnect);
+      socket.off("connect_error", onConnectError);
       socket.off("room:members", onMembers);
+      socket.io.off("reconnect_attempt", onReconnectAttempt);
+      socket.io.off("error", onManagerError);
       socket.disconnect();
     };
   }, [socket, send]);

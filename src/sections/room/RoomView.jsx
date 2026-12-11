@@ -8,7 +8,6 @@ import { useRoom } from "@/context/room/RoomContext";
 import useAppToast from "@/hooks/useAppToast";
 import useProfile from "@/hooks/useProfile";
 import ProfileField from "@/sections/profile/ProfileField";
-
 import RecentRooms from "./RecentRooms";
 import RoomMembers from "./RoomMembers";
 
@@ -39,12 +38,14 @@ function JoinRoom() {
   const { profile, hasProfile } = useProfile();
   const { toast } = useAppToast();
   const [code, setCode] = useState("");
-  const [joining, setJoining] = useState(false);
+  // What's joining: "typed" (the Join button), a recent room's code, or null.
+  const [joining, setJoining] = useState(null);
 
   const canJoin = code.length === CODE_LENGTH && !joining;
 
-  // Join with the typed code, or a recent room's code.
-  const join = async (roomCode) => {
+  // Join with the typed code, or a recent room's code. `from` says which,
+  // so the loader shows on that button or card.
+  const join = async (roomCode, from) => {
     // Members are known by name and phone: fill in the profile first.
     if (!hasProfile) {
       toast.show({
@@ -56,7 +57,7 @@ function JoinRoom() {
       return;
     }
     // Joined: this screen switches to the room by itself.
-    setJoining(true);
+    setJoining(from);
     try {
       await joinRoom({ code: roomCode, ...profile });
     } catch (error) {
@@ -65,7 +66,7 @@ function JoinRoom() {
         label: "Couldn't join room",
         description: error.message,
       });
-      setJoining(false);
+      setJoining(null);
     }
   };
 
@@ -95,19 +96,22 @@ function JoinRoom() {
 
       {/* Fills the space down to Join, just above the tab bar. */}
       <View className="mt-8 flex-1">
-        <RecentRooms onJoin={join} disabled={joining} />
+        <RecentRooms
+          onJoin={(roomCode) => join(roomCode, roomCode)}
+          joining={joining}
+        />
       </View>
 
       <Pressable
-        onPress={() => join(code)}
+        onPress={() => join(code, "typed")}
         disabled={!canJoin}
-        accessibilityState={{ disabled: !canJoin, busy: joining }}
+        accessibilityState={{ disabled: !canJoin, busy: joining === "typed" }}
         className={`mb-12 h-14 items-center justify-center rounded-full bg-brand-black active:opacity-80 ${
           canJoin ? "" : "opacity-30"
         }`}
       >
         <Text className="font-helvetica-medium text-lg text-brand-white">
-          {joining ? "Joining…" : "Join"}
+          {joining === "typed" ? "Joining…" : "Join"}
         </Text>
       </Pressable>
     </>

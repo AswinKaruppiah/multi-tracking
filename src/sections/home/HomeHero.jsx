@@ -6,7 +6,7 @@ import { INDIA_BOUNDS, MAP_STYLE } from "@/constants/map";
 
 export default function HomeHero({ userLngLat }) {
   return (
-    <View className="flex-[7] overflow-hidden rounded-b-[32px]">
+    <View className="flex-1 overflow-hidden rounded-b-[32px]">
       {/* TextureView so the rounded corners clip the map on Android. */}
       <Map
         mapStyle={MAP_STYLE}
