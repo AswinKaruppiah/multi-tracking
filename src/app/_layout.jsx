@@ -46,9 +46,11 @@ export default function RootLayout() {
         style={{ flex: 1 }}
         onChange={({ insets }) => Uniwind.updateInsets(insets)}
       >
-        <HeroUINativeProvider config={heroUIConfig}>
-          {/* Caches API results (routes) for every screen. */}
-          <QueryClientProvider client={queryClient}>
+        {/* Caches API results (routes) for every screen. Outside HeroUI's
+            provider so sheets and dialogs, drawn in HeroUI's portal host
+            inside it, can use TanStack too. */}
+        <QueryClientProvider client={queryClient}>
+          <HeroUINativeProvider config={heroUIConfig}>
             <LocationProvider>
               <Stack
                 screenOptions={{
@@ -58,8 +60,8 @@ export default function RootLayout() {
                 }}
               />
             </LocationProvider>
-          </QueryClientProvider>
-        </HeroUINativeProvider>
+          </HeroUINativeProvider>
+        </QueryClientProvider>
       </SafeAreaListener>
     </GestureHandlerRootView>
   );

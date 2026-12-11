@@ -6,6 +6,7 @@ import { Pressable, Text, View } from "react-native";
 
 import Show from "@/components/Show";
 import { TripPortalBridge, useTrip } from "@/context/trip/TripContext";
+import useAppToast from "@/hooks/useAppToast";
 import useProfile from "@/hooks/useProfile";
 
 import RouteError from "./RouteError";
@@ -33,6 +34,16 @@ export default function DestinationSheet() {
     setSheetHeight,
   } = trip;
   const { hasProfile } = useProfile();
+  const { toast } = useAppToast();
+  // Start without a name or phone: say why, then open the Profile tab.
+  const goToProfile = () => {
+    toast.show({
+      variant: "warning",
+      label: "Complete your profile",
+      description: "Add your name and phone number to start a trip.",
+    });
+    router.push("/profile");
+  };
   // The sheet draws in a portal above every screen, so hide it while another
   // tab (Profile, Room, History) is open on top of the trip screen.
   const isFocused = useIsFocused();
@@ -135,11 +146,7 @@ export default function DestinationSheet() {
                       <Show.If isTrue={!!routeQuery.data}>
                         <Pressable
                           // No name or phone yet: fill in the profile first.
-                          onPress={
-                            hasProfile
-                              ? startTrip
-                              : () => router.push("/profile")
-                          }
+                          onPress={hasProfile ? startTrip : goToProfile}
                           className="h-12 flex-1 flex-row items-center justify-center gap-2 rounded-full bg-brand-black active:opacity-80"
                         >
                           <Navigation
