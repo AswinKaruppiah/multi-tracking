@@ -9,11 +9,12 @@ import useProfile from "@/hooks/useProfile";
 // Friends who join head to the same pin. (Start already needs a name and
 // phone, so the profile is filled in by now.)
 //   createRoom()    makes a new room for the current pin
-//   code            the room code once this phone hosts a room
+//   code            the code of the room this phone is in (created or
+//                   joined), or undefined
 //   isPending       a room is being made
 // A failure shows an error toast.
 export default function useCreateRoom() {
-  const { room, isHost, createRoom } = useRoom();
+  const { session, createRoom } = useRoom();
   const { destination } = useTrip();
   const { profile } = useProfile();
   const { toast } = useAppToast();
@@ -38,7 +39,7 @@ export default function useCreateRoom() {
 
   return {
     createRoom: create,
-    code: isHost ? room.code : undefined,
+    code: session?.code,
     isPending,
   };
 }

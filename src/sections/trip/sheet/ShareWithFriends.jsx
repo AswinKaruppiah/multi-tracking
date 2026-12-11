@@ -1,23 +1,32 @@
-import { ChevronRight, Copy, Hash, UsersRound } from "lucide-react-native";
+import {
+  ChevronRight,
+  Copy,
+  Hash,
+  LogOut,
+  UsersRound,
+} from "lucide-react-native";
 import { Pressable, Text, View } from "react-native";
 
 import Show from "@/components/Show";
+import { useRoom } from "@/context/room/RoomContext";
 import useAppToast from "@/hooks/useAppToast";
 import useCreateRoom from "@/hooks/useCreateRoom";
 import { copyToClipboard } from "@/utils/clipboard";
 
 import RoomCodeLoading from "./RoomCodeLoading";
 
-// Row under the running trip's Stop. Tap Create room: a skeleton while the code is made, then
-// the room code for friends to join with. A failure shows a toast and the
-// row can be tapped again.
+// Row under the running trip's Stop. Tap Create room: a skeleton while the
+// code is made, then the room code for friends to join with. A failure shows
+// a toast and the row can be tapped again. In a room (created or joined):
+// its code and Leave.
 export default function ShareWithFriends() {
   const { createRoom, code, isPending } = useCreateRoom();
+  const { leaveRoom } = useRoom();
 
   return (
     <Show>
       <Show.If isTrue={!!code}>
-        <RoomCode code={code} />
+        <RoomCode code={code} onLeave={leaveRoom} />
       </Show.If>
       <Show.ElseIf isTrue={isPending}>
         <RoomCodeLoading />
@@ -59,7 +68,9 @@ function CreateRoom({ onPress }) {
   );
 }
 
-function RoomCode({ code }) {
+// The room's code with Copy, and Leave on the right. Leaving keeps the pin
+// (no longer locked) and the trip, without the friends.
+function RoomCode({ code, onLeave }) {
   const { toast } = useAppToast();
 
   return (
@@ -98,6 +109,16 @@ function RoomCode({ code }) {
         className="h-10 w-10 items-center justify-center rounded-full bg-brand-white active:opacity-70"
       >
         <Copy size={18} color="#000000" strokeWidth={1.75} />
+      </Pressable>
+      <Pressable
+        onPress={onLeave}
+        accessibilityRole="button"
+        accessibilityLabel={`Leave room ${code}`}
+        hitSlop={8}
+        className="h-10 flex-row items-center gap-1.5 rounded-full bg-red-50 px-3 active:opacity-70"
+      >
+        <LogOut size={16} color="#DC2626" strokeWidth={1.75} />
+        <Text className="font-helvetica text-sm text-red-600">Leave</Text>
       </Pressable>
     </View>
   );

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
 import Show from "@/components/Show";
+import { useRoom } from "@/context/room/RoomContext";
 import { TripPortalBridge, useTrip } from "@/context/trip/TripContext";
 import useAppToast from "@/hooks/useAppToast";
 import useProfile from "@/hooks/useProfile";
@@ -13,6 +14,7 @@ import RouteError from "./RouteError";
 import RouteHint from "./RouteHint";
 import RouteOptions from "./RouteOptions";
 import RouteOptionsLoading from "./RouteOptionsLoading";
+import ShareWithFriends from "./ShareWithFriends";
 import TravelModePicker from "./TravelModePicker";
 import TripSummary from "./TripSummary";
 
@@ -26,6 +28,7 @@ export default function DestinationSheet() {
     destination,
     clearDestination,
     clearStep,
+    canClear,
     routeQuery,
     showDirections,
     started,
@@ -34,6 +37,7 @@ export default function DestinationSheet() {
     setSheetHeight,
   } = trip;
   const { hasProfile } = useProfile();
+  const { session } = useRoom();
   const { toast } = useAppToast();
   // Start without a name or phone: say why, then open the Profile tab.
   const goToProfile = () => {
@@ -107,16 +111,21 @@ export default function DestinationSheet() {
                     </Show>
                   </View>
                   {/* X (clear) in the sheet's top-right corner. Routes first,
-                      then the pin on the next tap. */}
-                  <Pressable
-                    onPress={clearStep}
-                    accessibilityRole="button"
-                    accessibilityLabel="Clear"
-                    hitSlop={8}
-                    className="absolute -top-2 -right-2 size-9 items-center justify-center rounded-full bg-black/5 active:opacity-60"
-                  >
-                    <X size={18} color="#000000" strokeWidth={2} />
-                  </Pressable>
+                      then the pin on the next tap. Hidden when only a room's
+                      pin is left (it stays until the room is left). */}
+                  <Show>
+                    <Show.If isTrue={canClear}>
+                      <Pressable
+                        onPress={clearStep}
+                        accessibilityRole="button"
+                        accessibilityLabel="Clear"
+                        hitSlop={8}
+                        className="absolute -top-2 -right-2 size-9 items-center justify-center rounded-full bg-black/5 active:opacity-60"
+                      >
+                        <X size={18} color="#000000" strokeWidth={2} />
+                      </Pressable>
+                    </Show.If>
+                  </Show>
 
                   <View className="mt-6 gap-2">
                     <TravelModePicker />
@@ -179,6 +188,16 @@ export default function DestinationSheet() {
                       </Show.Else>
                     </Show>
                   </View>
+
+                  {/* In a room: its code and Leave. (Create room comes only
+                      once started; see TripSummary.) */}
+                  <Show>
+                    <Show.If isTrue={!!session}>
+                      <View className="mt-4">
+                        <ShareWithFriends />
+                      </View>
+                    </Show.If>
+                  </Show>
                 </Show.Else>
               </Show>
             </View>

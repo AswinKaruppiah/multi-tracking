@@ -3,32 +3,22 @@ import { Hash } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
-import Show from "@/components/Show";
 import { useRoom } from "@/context/room/RoomContext";
 import useAppToast from "@/hooks/useAppToast";
 import useProfile from "@/hooks/useProfile";
 import ProfileField from "@/sections/profile/ProfileField";
 import RecentRooms from "./RecentRooms";
-import RoomMembers from "./RoomMembers";
 
 // Room codes are 6 digits (see the backend's generateCode).
 const CODE_LENGTH = 6;
 
-// The Room tab: in a room, its live member list and Leave; otherwise a box
-// for the room code with Join at the bottom.
+// The Room tab: only for joining — a box for the room code with Join at the
+// bottom, and the recent rooms. Joining opens the trip screen with the
+// room's pin; the room itself (code, Leave) is shown there.
 export default function RoomView() {
-  const { session } = useRoom();
-
   return (
     <View className="flex-1 bg-brand-white px-6 pt-safe">
-      <Show>
-        <Show.If isTrue={!!session}>
-          <InRoom />
-        </Show.If>
-        <Show.Else>
-          <JoinRoom />
-        </Show.Else>
-      </Show>
+      <JoinRoom />
     </View>
   );
 }
@@ -57,7 +47,6 @@ function JoinRoom() {
       router.push({ pathname: "/profile", params: { returnTo: "/room" } });
       return;
     }
-    // Joined: this screen switches to the room by itself.
     setJoining(from);
     try {
       await joinRoom({ code: roomCode, ...profile });
@@ -68,7 +57,12 @@ function JoinRoom() {
         description: error.message,
       });
       setJoining(null);
+      return;
     }
+    // Joined: the trip screen (below this one) takes the room's pin.
+    setJoining(null);
+    setCode("");
+    router.dismissTo("/trip");
   };
 
   return (
@@ -113,45 +107,6 @@ function JoinRoom() {
       >
         <Text className="font-helvetica-medium text-lg text-brand-white">
           {joining === "typed" ? "Joining…" : "Join"}
-        </Text>
-      </Pressable>
-    </>
-  );
-}
-
-function InRoom() {
-  const { room, session, connected, leaveRoom } = useRoom();
-  // App reopened or connection lost: on its way back into the room.
-  const rejoining = !connected || !room;
-
-  return (
-    <>
-      <View className="mt-12 gap-2">
-        <Text className="font-helvetica-medium text-4xl text-brand-black">
-          Room {session.code}
-        </Text>
-        <Text className="font-helvetica text-sm text-black/50">
-          {rejoining ? "Reconnecting…" : "You're in. Everyone here is live."}
-        </Text>
-      </View>
-
-      <View className="mt-8 flex-1">
-        <Show>
-          <Show.If isTrue={!!room}>
-            <RoomMembers
-              members={room?.members ?? []}
-              myPhone={session.phone}
-            />
-          </Show.If>
-        </Show>
-      </View>
-
-      <Pressable
-        onPress={leaveRoom}
-        className="mb-12 h-14 items-center justify-center rounded-full bg-red-50 active:opacity-80"
-      >
-        <Text className="font-helvetica-medium text-lg text-red-600">
-          Leave room
         </Text>
       </Pressable>
     </>

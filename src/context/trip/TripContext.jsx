@@ -11,6 +11,7 @@ import { useSharedValue } from "react-native-reanimated";
 
 import { DEFAULT_CENTER } from "@/constants/map";
 import { DEFAULT_TRAVEL_MODE } from "@/constants/travelModes";
+import { useRoom } from "@/context/room/RoomContext";
 import useArrival from "@/hooks/useArrival";
 import useHistory from "@/hooks/useHistory";
 import useRoute from "@/hooks/useRoute";
@@ -19,6 +20,9 @@ import useTripCamera from "@/hooks/useTripCamera";
 import useUserLocation from "@/hooks/useUserLocation";
 
 const TripContext = createContext(null);
+
+// Two [lng, lat] points are the same place (either may be missing).
+const sameLngLat = (a, b) => !!a && !!b && a[0] === b[0] && a[1] === b[1];
 
 // Everything the trip screen shares between the map, the map buttons and the
 // sheet. Lives only while the trip screen is open, so it starts fresh each
@@ -44,6 +48,11 @@ export function TripProvider({ children }) {
 
   // { name, address, lngLat } of where the user wants to go.
   const [destination, setDestination] = useState(null);
+
+  // In a room, everyone goes to the room's pin: it can't be replaced or
+  // cleared until the user leaves the room.
+  const { room, session } = useRoom();
+  const pinLocked = !!session;
 
   // How the user travels: an ORS profile like "driving-car".
   const [mode, setMode] = useState(DEFAULT_TRAVEL_MODE);
@@ -108,10 +117,11 @@ export function TripProvider({ children }) {
   const arrived = useArrival({ destination, route, userLngLat, started, mode });
 
   // Long-press on the map drops a pin there; its routes wait for Directions.
-  // During a trip the pin is locked; tap Stop first.
+  // During a trip the pin is locked; tap Stop first. In a room it's the
+  // room's pin; leave the room first.
   const dropPin = useCallback(
     ([lng, lat]) => {
-      if (started) return;
+      if (started || pinLocked) return;
       clearRoutes();
       setDestination({
         name: "Dropped pin",
@@ -119,14 +129,15 @@ export function TripProvider({ children }) {
         lngLat: [lng, lat],
       });
     },
-    [started, clearRoutes],
+    [started, pinLocked, clearRoutes],
   );
 
   // A History card opens the map with its place in the params: pin it, the
-  // same as a dropped pin. Not during a trip (the pin is locked then).
-  // Done while rendering, once per new set of params.
+  // same as a dropped pin. Not during a trip (the pin is locked then). Done
+  // while rendering, once per new set of params.
   const { lng, lat, name } = useLocalSearchParams();
-  const placeParams = lng != null && lat != null ? `${lng},${lat},${name}` : null;
+  const placeParams =
+    lng != null && lat != null ? `${lng},${lat},${name}` : null;
   const [shownParams, setShownParams] = useState(null);
   if (placeParams !== shownParams) {
     setShownParams(placeParams);
@@ -139,17 +150,33 @@ export function TripProvider({ children }) {
     }
   }
 
+  // Joined a room: its pin becomes this phone's pin (the Room tab is only
+  // reachable with no pin, so there's nothing to replace). The creator's own
+  // pin is the same place, so nothing changes for them. Done while
+  // rendering, once per room.
+  const roomPin = room?.destination;
+  const roomPinKey = roomPin ? `${room.code},${roomPin.lngLat}` : null;
+  const [shownRoomPin, setShownRoomPin] = useState(null);
+  if (roomPinKey !== shownRoomPin) {
+    setShownRoomPin(roomPinKey);
+    if (roomPin && !sameLngLat(roomPin.lngLat, destination?.lngLat)) {
+      setDestination({ name: roomPin.name, lngLat: roomPin.lngLat });
+    }
+  }
+
   const clearDestination = useCallback(() => {
     clearRoutes();
     setStarted(false);
     setDestination(null);
   }, [clearRoutes]);
 
-  // The Clear button undoes one step per tap: the routes first, then the pin.
+  // The Clear button undoes one step per tap: the routes first, then the pin
+  // (not a room's pin; `canClear` is false then and the button hides).
+  const canClear = routesRequested || !pinLocked;
   const clearStep = useCallback(() => {
     if (routesRequested) clearRoutes();
-    else clearDestination();
-  }, [routesRequested, clearRoutes, clearDestination]);
+    else if (!pinLocked) clearDestination();
+  }, [routesRequested, pinLocked, clearRoutes, clearDestination]);
 
   // Directions: routes from the user to the pin. The effect below fits them.
   const showDirections = requestRoutes;
@@ -231,6 +258,7 @@ export function TripProvider({ children }) {
       dropPin,
       clearDestination,
       clearStep,
+      canClear,
       // Routes
       mode,
       changeMode,
@@ -265,6 +293,7 @@ export function TripProvider({ children }) {
       dropPin,
       clearDestination,
       clearStep,
+      canClear,
       mode,
       changeMode,
       routeQuery,
