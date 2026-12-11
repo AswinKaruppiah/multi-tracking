@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { Phone, User } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
@@ -18,11 +18,16 @@ const NAME_MAX_LENGTH = 30;
 export default function ProfileView() {
   // The boxes start with what's stored on the phone.
   const { profile: saved, saveProfile } = useProfile();
+  // Where Save goes back to: `returnTo` if a screen passed one (e.g. Room,
+  // when joining needs a profile), else the trip screen.
+  const { returnTo } = useLocalSearchParams();
+  const backTo =
+    typeof returnTo === "string" && returnTo.startsWith("/")
+      ? returnTo
+      : "/trip";
   const [name, setName] = useState(saved.name);
   const [phone, setPhone] = useState(saved.phone);
-  const phoneError = PHONE_PATTERN.test(phone)
-    ? null
-    : "Use only numbers";
+  const phoneError = PHONE_PATTERN.test(phone) ? null : "Use only numbers";
 
   // Save only when both are filled in, something changed and there's no
   // error.
@@ -59,9 +64,10 @@ export default function ProfileView() {
 
       <Pressable
         disabled={!canSave}
-        // Saved: back to the trip screen open below.
+        // Saved: back to the screen that sent the user here (`returnTo`),
+        // or the trip screen open below.
         onPress={() => {
-          if (saveProfile({ name, phone })) router.dismissTo("/trip");
+          if (saveProfile({ name, phone })) router.dismissTo(backTo);
         }}
         className={`mb-12 h-14 items-center justify-center rounded-full bg-brand-black active:opacity-80 ${
           canSave ? "" : "opacity-30"

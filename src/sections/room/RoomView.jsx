@@ -53,7 +53,8 @@ function JoinRoom() {
         label: "Complete your profile",
         description: "Add your name and phone number to join a room.",
       });
-      router.push("/profile");
+      // After Save, come back here instead of the trip screen.
+      router.push({ pathname: "/profile", params: { returnTo: "/room" } });
       return;
     }
     // Joined: this screen switches to the room by itself.
