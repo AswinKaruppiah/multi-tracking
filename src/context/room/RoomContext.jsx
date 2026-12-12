@@ -11,7 +11,7 @@ import { io } from "socket.io-client";
 
 import useRecentRooms from "@/hooks/useRecentRooms";
 
-// Our backend (crew_up-backend), from .env: the PC's Wi-Fi IP.
+// Our backend (crew_map-backend), from .env: the PC's Wi-Fi IP.
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
 const RoomContext = createContext(null);

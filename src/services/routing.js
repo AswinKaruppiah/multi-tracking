@@ -1,4 +1,4 @@
-// Road routes from our backend (crew_up-backend), which asks
+// Road routes from our backend (crew_map-backend), which asks
 // OpenRouteService with its key — the key never ships in the app. All the
 // route logic (alternatives, the reroute direction) lives there too.
 const ROUTES_URL = `${process.env.EXPO_PUBLIC_API_URL}/api/routes`;
