@@ -14,23 +14,17 @@ function subscribe(listener) {
 }
 const getRooms = () => current;
 
-// The rooms this phone created or joined, newest first:
-// { code, hostName, hosted, joinedAt } — `hosted` is true if this phone is
-// the room's host. addRoom(room, myPhone) puts one at the top (the same code
-// again moves up instead of showing twice).
+// The rooms this phone created or joined, newest first: { code, joinedAt }.
+// A shortcut for joining again with a tap instead of typing the code.
+// addRoom(code) puts one at the top (the same code again moves up instead
+// of showing twice).
 export default function useRecentRooms() {
   const rooms = useSyncExternalStore(subscribe, getRooms);
 
-  const addRoom = useCallback((room, myPhone) => {
-    const host = room.members.find((member) => member.host);
+  const addRoom = useCallback((code) => {
     current = [
-      {
-        code: room.code,
-        hostName: host.name,
-        hosted: host.phone === myPhone,
-        joinedAt: Date.now(),
-      },
-      ...current.filter((recent) => recent.code !== room.code),
+      { code, joinedAt: Date.now() },
+      ...current.filter((recent) => recent.code !== code),
     ].slice(0, MAX_ROOMS);
     listeners.forEach((listener) => listener());
     Storage.setItemSync(RECENT_ROOMS_KEY, JSON.stringify(current));

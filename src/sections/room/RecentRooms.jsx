@@ -34,7 +34,7 @@ export default function RecentRooms({ onJoin, joining }) {
               onPress={() => onJoin(room.code)}
               disabled={!!joining}
               accessibilityRole="button"
-              accessibilityLabel={`Join ${room.hostName}'s room ${room.code}`}
+              accessibilityLabel={`Join room ${room.code}`}
               accessibilityState={{ busy: joining === room.code }}
               className="flex-row items-center gap-3 rounded-2xl bg-black/5 px-4 py-3 active:opacity-70"
             >
@@ -46,13 +46,13 @@ export default function RecentRooms({ onJoin, joining }) {
                   numberOfLines={1}
                   className="font-helvetica-medium text-base text-brand-black"
                 >
-                  {room.hostName}&rsquo;s room
+                  Room {room.code}
                 </Text>
                 <Text
                   numberOfLines={1}
                   className="font-helvetica text-sm text-black/50"
                 >
-                  {room.code} · {formatDateTime(room.joinedAt)}
+                  {formatDateTime(room.joinedAt)}
                 </Text>
               </View>
               <Show>

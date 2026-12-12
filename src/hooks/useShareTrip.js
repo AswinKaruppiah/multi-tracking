@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { useRoom } from "@/context/room/RoomContext";
 import { useTrip } from "@/context/trip/TripContext";
@@ -7,14 +7,33 @@ import useUserLocation from "@/hooks/useUserLocation";
 // The fastest the position is sent: one update every 2 s at most.
 const LOCATION_EVERY = 2_000;
 
-// While this phone hosts a room and the trip is running, sends it to the
-// room: the trip (destination, mode, route line) on Start, on every reroute
-// and after a reconnect; the position (where, heading, speed, distance and
-// time left) as GPS updates come in, at most every 2 s. Used on the trip
-// screen; renders nothing.
+// This phone's status in the room, from the trip:
+//   not-started  hasn't tapped Start yet
+//   driving      trip running
+//   arrived      reached the pin (the app's own arrival rule, see useArrival);
+//                stays after End trip
+//   stopped      tapped Stop before reaching the pin
+// Start again after Stop: driving again.
+function nextStatus(previous, started, arrived) {
+  if (started) return arrived ? "arrived" : "driving";
+  if (previous === "driving") return "stopped";
+  return previous;
+}
+
+// While this phone is in a room, sends its own trip to the room (every
+// member does the same; the creator is no different):
+//   - the trip (destination, mode, route line) on Start, on every reroute
+//     and after a reconnect
+//   - the position (where, heading, speed, distance and time left) as GPS
+//     updates come in, at most every 2 s. Not a timer: GPS fixes arrive
+//     about every second, and any within 2 s of the last one sent is skipped
+//   - the status when it changes and after a reconnect; on Stop / Arrive
+//     with the final position, so friends see exactly where it ended
+// Used on the trip screen; renders nothing.
 export default function useShareTrip() {
   const {
     started,
+    arrived,
     destination,
     mode,
     routeQuery,
@@ -23,10 +42,28 @@ export default function useShareTrip() {
     speed,
   } = useTrip();
   const { userLngLat, userCourse } = useUserLocation();
-  const { isHost, connected, shareTrip, shareLocation } = useRoom();
+  const { connected, shareTrip, shareLocation, shareStatus } = useRoom();
 
   const route = routeQuery.data?.routes[selectedRoute];
-  const sharing = started && isHost && connected && !!route;
+  const sharing = started && connected && !!route;
+
+  // The position as friends get it. Until the first GPS fix on the route,
+  // the whole route's numbers (the same the sheet shows); none once the
+  // routes are cleared (End trip).
+  // An effect event: always reads the latest values, without them being
+  // effect dependencies.
+  const liveNow = useEffectEvent(() => {
+    if (!userLngLat) return undefined;
+    const left = remaining ?? route;
+    return {
+      lngLat: userLngLat,
+      heading: userCourse,
+      speed,
+      remaining: left
+        ? { distance: left.distance, duration: left.duration }
+        : null,
+    };
+  });
 
   // The trip: a new route object means a reroute; `connected` turning true
   // again means a reconnect — both send it again.
@@ -46,15 +83,19 @@ export default function useShareTrip() {
     const now = Date.now();
     if (now - lastSent.current < LOCATION_EVERY) return;
     lastSent.current = now;
+    shareLocation(liveNow());
+  }, [sharing, userLngLat, shareLocation]);
 
-    // Until the first GPS fix on the route, the whole route's numbers (the
-    // same the host's sheet shows).
-    const left = remaining ?? route;
-    shareLocation({
-      lngLat: userLngLat,
-      heading: userCourse,
-      speed,
-      remaining: { distance: left.distance, duration: left.duration },
-    });
-  }, [sharing, userLngLat, userCourse, speed, remaining, route, shareLocation]);
+  // The status, worked out while rendering from the trip.
+  const [status, setStatus] = useState("not-started");
+  const next = nextStatus(status, started, arrived);
+  if (next !== status) setStatus(next);
+
+  // Sent when it changes or we (re)connect. Stopped / arrived carry the
+  // final position, skipping the 2 s wait.
+  useEffect(() => {
+    if (!connected) return;
+    const final = status === "stopped" || status === "arrived";
+    shareStatus(status, final ? liveNow() : undefined);
+  }, [connected, status, shareStatus]);
 }

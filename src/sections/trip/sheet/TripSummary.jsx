@@ -8,7 +8,6 @@ import {
 import { Pressable, Text, View } from "react-native";
 
 import Show from "@/components/Show";
-import { useRoom } from "@/context/room/RoomContext";
 import { useTrip } from "@/context/trip/TripContext";
 import useProfile from "@/hooks/useProfile";
 import { formatDistance, formatDuration, formatSpeed } from "@/utils/format";
@@ -18,7 +17,9 @@ import ShareWithFriends from "./ShareWithFriends";
 // What the sheet shows once the trip is started: the time and distance left
 // (live from GPS; the route's full numbers until the first fix) and the
 // current speed, with Stop beside them. Once the user reaches the destination: "You&rsquo;ve arrived" and
-// End trip instead — the trip only ends when they tap it.
+// End trip instead — the trip only ends when they tap it. In a room, Stop
+// and End trip keep the user in it (friends see them as stopped / arrived);
+// only Leave room takes them out.
 export default function TripSummary() {
   const {
     routeQuery,
@@ -29,33 +30,19 @@ export default function TripSummary() {
     stopTrip,
     endTrip,
   } = useTrip();
-  // Stop and End trip also close the sharing: the host leaves their room.
-  const { isHost, leaveRoom } = useRoom();
   const route = routeQuery.data?.routes[selectedRoute];
   if (!route) return null;
-
-  const leaveIfHost = () => {
-    if (isHost) leaveRoom();
-  };
 
   return (
     <Show>
       <Show.If isTrue={arrived}>
-        <Arrived
-          onEnd={() => {
-            endTrip();
-            leaveIfHost();
-          }}
-        />
+        <Arrived onEnd={endTrip} />
       </Show.If>
       <Show.Else>
         <Remaining
           {...(remaining ?? route)}
           speed={speed}
-          onStop={() => {
-            stopTrip();
-            leaveIfHost();
-          }}
+          onStop={stopTrip}
         />
       </Show.Else>
     </Show>

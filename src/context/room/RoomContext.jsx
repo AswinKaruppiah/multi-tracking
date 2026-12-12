@@ -26,22 +26,41 @@ const log = (...args) =>
 // reads it on every render, which made the next room:create get dropped.
 const emitVolatile = (socket, event, data) => socket.volatile.emit(event, data);
 
+// The room with one member's new status, and their final position if sent.
+const withStatus = (room, phone, status, live) => ({
+  ...room,
+  members: room.members.map((m) => (m.phone === phone ? { ...m, status } : m)),
+  live: live ? { ...room.live, [phone]: live } : room.live,
+});
+
 // The room this phone is in, kept live over a socket. Read it with useRoom().
 //   room        { code, destination: { name, lngLat },
-//                 members: [{ name, phone, host, isActive }],
-//                 trip, live } or null — `destination` is the creator's pin — `trip` and `live` come from the
-//                 host (see useShareTrip)
+//                 members: [{ name, phone, host, isActive, status }],
+//                 trips: { [phone]: { destination, mode, route } },
+//                 live: { [phone]: { lngLat, heading, speed, remaining } } }
+//               or null — `destination` is the creator's pin; `trips` and
+//               `live` hold every member who has started (this phone
+//               included), sent by each one's useShareTrip. `status` is
+//               "not-started", "driving", "stopped" or "arrived";
+//               `isActive` false means offline (lost internet or closed the
+//               app). `host` only records who created the room: every
+//               member is treated the same.
 //   session     { code, name, phone } of the room we're in, or null (in
 //               memory only; closing the app forgets it — rejoin from the
 //               Room tab's recent rooms)
-//   isHost      this phone created the room
 //   connected   in the room and connected right now (false while
 //               reconnecting)
 //   createRoom({ name, phone, destination }), joinRoom({ code, name, phone })
 //               resolve to the room, or throw an Error for a toast
-//   leaveRoom() leave and forget the room
-//   shareTrip(trip), shareLocation(live)
-//               host only: send the trip / latest position to the room
+//   leaveRoom() leave the room for good: the server removes us with our
+//               trip, position and status, and tells the others. Resolves
+//               to true, or false if the server couldn't be told (we still
+//               leave here; the others then see us offline)
+//   shareTrip(trip), shareLocation(live), shareStatus(status, live?)
+//               send this phone's trip / latest position / status
+//   onMemberLeft(callback)
+//               callback({ phone, name }) when another member leaves;
+//               returns a function that stops it
 export function RoomProvider({ children }) {
   // Not connected until we create or join a room.
   const [socket] = useState(() =>
@@ -83,7 +102,7 @@ export function RoomProvider({ children }) {
         });
       log(
         `${event} reply after ${Date.now() - started}ms`,
-        reply.ok ? `ok ${reply.room.code}` : `error: ${reply.error}`,
+        reply.ok ? `ok ${reply.room?.code ?? ""}` : `error: ${reply.error}`,
       );
       if (!reply.ok) throw new Error(reply.error);
       return reply.room;
@@ -97,7 +116,7 @@ export function RoomProvider({ children }) {
       saveSession({ code: created.code, name, phone });
       setRoom(created);
       setConnected(true);
-      addRoom(created, phone);
+      addRoom(created.code);
       return created;
     },
     [send, saveSession, addRoom],
@@ -109,29 +128,54 @@ export function RoomProvider({ children }) {
       saveSession({ code, name, phone });
       setRoom(joined);
       setConnected(true);
-      addRoom(joined, phone);
+      addRoom(code);
       return joined;
     },
     [send, saveSession, addRoom],
   );
 
-  // Disconnecting is how the server knows we left.
-  const leaveRoom = useCallback(() => {
+  // Tell the server we're leaving on purpose (so we're removed, not just
+  // offline), then disconnect. Only while connected: connecting just to
+  // leave would first rejoin the room. Either way we leave here.
+  const leaveRoom = useCallback(async () => {
     log("leave room", sessionRef.current?.code);
+    let told = false;
+    if (socket.connected) {
+      try {
+        const reply = await socket
+          .timeout(5_000)
+          .emitWithAck("room:leave", {});
+        told = reply.ok;
+      } catch (error) {
+        log("room:leave failed:", error?.message);
+      }
+    }
     saveSession(null);
     setRoom(null);
+    setConnected(false);
     socket.disconnect();
+    return told;
   }, [socket, saveSession]);
 
-  // Host only (the server ignores anyone else). The trip is sent on Start
-  // and reroute; the position every ~2 s — volatile: if the connection is
-  // down, it's dropped instead of queued (a newer one is coming anyway).
+  // Others leaving: whoever wants to know (the trip screen's toast) listens.
+  const leftListeners = useRef(new Set());
+  const onMemberLeft = useCallback((callback) => {
+    leftListeners.current.add(callback);
+    return () => leftListeners.current.delete(callback);
+  }, []);
+
+  // Every member shares their own. The trip is sent on Start and reroute;
+  // the position every ~2 s — volatile: if the connection is down, it's
+  // dropped instead of queued (a newer one is coming anyway).
   const shareTrip = useCallback(
     (trip) => {
       log("share trip:", trip.destination.name, trip.route.length, "points", {
         connected: socket.connected,
       });
       socket.emit("trip:update", trip);
+      // The server only sends it to the others; keep our own copy too.
+      const phone = sessionRef.current?.phone;
+      setRoom((r) => r && { ...r, trips: { ...r.trips, [phone]: trip } });
     },
     [socket],
   );
@@ -140,6 +184,20 @@ export function RoomProvider({ children }) {
     (live) => {
       log("share location:", live.lngLat, { connected: socket.connected });
       emitVolatile(socket, "location:update", live);
+      const phone = sessionRef.current?.phone;
+      setRoom((r) => r && { ...r, live: { ...r.live, [phone]: live } });
+    },
+    [socket],
+  );
+
+  // When this phone's status changes; on Stop / Arrive with the final
+  // position. Not volatile: a status must not be lost.
+  const shareStatus = useCallback(
+    (status, live) => {
+      log("share status:", status, { connected: socket.connected });
+      socket.emit("status:update", { status, live });
+      const phone = sessionRef.current?.phone;
+      setRoom((r) => r && withStatus(r, phone, status, live));
     },
     [socket],
   );
@@ -180,13 +238,30 @@ export function RoomProvider({ children }) {
       );
       setRoom((r) => r && { ...r, members });
     };
-    const onTrip = (trip) => {
-      log("trip received:", trip.destination.name, trip.route.length, "points");
-      setRoom((r) => r && { ...r, trip });
+    // Another member's trip / position, keyed by their phone.
+    const onTrip = ({ phone, trip }) => {
+      log("trip received from", phone, trip.route.length, "points");
+      setRoom((r) => r && { ...r, trips: { ...r.trips, [phone]: trip } });
     };
-    const onLocation = (live) => {
-      log("location received:", live.lngLat);
-      setRoom((r) => r && { ...r, live });
+    const onLocation = ({ phone, live }) => {
+      log("location received from", phone, live.lngLat);
+      setRoom((r) => r && { ...r, live: { ...r.live, [phone]: live } });
+    };
+    const onStatus = ({ phone, status, live }) => {
+      log("status received from", phone, status);
+      setRoom((r) => r && withStatus(r, phone, status, live));
+    };
+    // Someone left on purpose: drop their trip and position (the member
+    // list comes separately), and tell the listeners.
+    const onLeft = ({ phone, name }) => {
+      log("member left:", name, phone);
+      setRoom((r) => {
+        if (!r) return r;
+        const { [phone]: _trip, ...trips } = r.trips;
+        const { [phone]: _live, ...live } = r.live;
+        return { ...r, trips, live };
+      });
+      leftListeners.current.forEach((callback) => callback({ phone, name }));
     };
     // The connection underneath the socket (reconnect attempts, errors).
     const onReconnectAttempt = (attempt) => log("reconnect attempt", attempt);
@@ -198,6 +273,8 @@ export function RoomProvider({ children }) {
     socket.on("room:members", onMembers);
     socket.on("trip:updated", onTrip);
     socket.on("location:updated", onLocation);
+    socket.on("status:updated", onStatus);
+    socket.on("member:left", onLeft);
     socket.io.on("reconnect_attempt", onReconnectAttempt);
     socket.io.on("error", onManagerError);
 
@@ -209,37 +286,38 @@ export function RoomProvider({ children }) {
       socket.off("room:members", onMembers);
       socket.off("trip:updated", onTrip);
       socket.off("location:updated", onLocation);
+      socket.off("status:updated", onStatus);
+      socket.off("member:left", onLeft);
       socket.io.off("reconnect_attempt", onReconnectAttempt);
       socket.io.off("error", onManagerError);
       socket.disconnect();
     };
   }, [socket, send]);
 
-  const isHost =
-    room?.members.some((m) => m.host && m.phone === session?.phone) ?? false;
-
   const value = useMemo(
     () => ({
       room,
       session,
-      isHost,
       connected,
       createRoom,
       joinRoom,
       leaveRoom,
       shareTrip,
       shareLocation,
+      shareStatus,
+      onMemberLeft,
     }),
     [
       room,
       session,
-      isHost,
       connected,
       createRoom,
       joinRoom,
       leaveRoom,
       shareTrip,
       shareLocation,
+      shareStatus,
+      onMemberLeft,
     ],
   );
 

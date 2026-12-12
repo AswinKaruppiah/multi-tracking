@@ -5,8 +5,8 @@ import { useTrip } from "@/context/trip/TripContext";
 import useAppToast from "@/hooks/useAppToast";
 import useProfile from "@/hooks/useProfile";
 
-// Create room for the running trip's pin, with this phone as the host.
-// Friends who join head to the same pin. (Start already needs a name and
+// Create room for the trip's pin. Friends who join head to the same pin;
+// the creator is a member like everyone else. (Start already needs a name and
 // phone, so the profile is filled in by now.)
 //   createRoom()    makes a new room for the current pin
 //   code            the code of the room this phone is in (created or

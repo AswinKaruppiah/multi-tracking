@@ -5,6 +5,7 @@ import {
   LogOut,
   UsersRound,
 } from "lucide-react-native";
+import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
 import Show from "@/components/Show";
@@ -13,20 +14,40 @@ import useAppToast from "@/hooks/useAppToast";
 import useCreateRoom from "@/hooks/useCreateRoom";
 import { copyToClipboard } from "@/utils/clipboard";
 
+import LeaveRoomConfirm from "./LeaveRoomConfirm";
 import RoomCodeLoading from "./RoomCodeLoading";
 
 // Row under the running trip's Stop. Tap Create room: a skeleton while the
 // code is made, then the room code for friends to join with. A failure shows
 // a toast and the row can be tapped again. In a room (created or joined):
-// its code and Leave.
+// its code and Leave, which asks first.
 export default function ShareWithFriends() {
   const { createRoom, code, isPending } = useCreateRoom();
   const { leaveRoom } = useRoom();
+  const { toast } = useAppToast();
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  // Couldn't reach the server: we've left here, but friends see us offline
+  // instead of gone.
+  const leave = async () => {
+    if (await leaveRoom()) return;
+    toast.show({
+      variant: "warning",
+      label: "Left the room",
+      description: "No connection, so friends may still see you as offline.",
+    });
+  };
 
   return (
     <Show>
       <Show.If isTrue={!!code}>
-        <RoomCode code={code} onLeave={leaveRoom} />
+        <RoomCode code={code} onLeave={() => setConfirmOpen(true)} />
+        <LeaveRoomConfirm
+          code={code}
+          open={confirmOpen}
+          setOpen={setConfirmOpen}
+          onLeave={leave}
+        />
       </Show.If>
       <Show.ElseIf isTrue={isPending}>
         <RoomCodeLoading />
@@ -68,8 +89,9 @@ function CreateRoom({ onPress }) {
   );
 }
 
-// The room's code with Copy, and Leave on the right. Leaving keeps the pin
-// (no longer locked) and the trip, without the friends.
+// The room's code with Copy, and Leave on the right. Leaving removes this
+// phone from the room for everyone; the pin stays (no longer locked) and
+// the trip goes on.
 function RoomCode({ code, onLeave }) {
   const { toast } = useAppToast();
 
