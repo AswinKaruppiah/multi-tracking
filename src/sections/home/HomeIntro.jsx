@@ -11,8 +11,8 @@ export default function HomeIntro() {
         Go where{"\n"}the day{"\n"}takes you
       </Text>
       <Text className="font-helvetica text-sm leading-5 text-brand-black/50">
-        Drop a pin anywhere, find the best way there by car, bike or on foot,
-        and enjoy the ride while we keep track of the time.
+        Drop a pin and find the best way there, by car, cycle or on foot.
+        Bring friends along and see everyone heading to the same spot, live.
       </Text>
     </View>
   );
