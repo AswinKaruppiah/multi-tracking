@@ -189,8 +189,9 @@ export default function DestinationSheet() {
                     </Show>
                   </View>
 
-                  {/* In a room: its code and Leave. (Create room comes only
-                      once started; see TripSummary.) */}
+                  {/* In a room: its code, the friends in it and Leave.
+                      (Create room comes only once started; see
+                      TripSummary.) */}
                   <Show>
                     <Show.If isTrue={!!session}>
                       <View className="mt-4">

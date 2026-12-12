@@ -8,6 +8,7 @@ import {
 import { Pressable, Text, View } from "react-native";
 
 import Show from "@/components/Show";
+import { useRoom } from "@/context/room/RoomContext";
 import { useTrip } from "@/context/trip/TripContext";
 import useProfile from "@/hooks/useProfile";
 import { formatDistance, formatDuration, formatSpeed } from "@/utils/format";
@@ -39,11 +40,7 @@ export default function TripSummary() {
         <Arrived onEnd={endTrip} />
       </Show.If>
       <Show.Else>
-        <Remaining
-          {...(remaining ?? route)}
-          speed={speed}
-          onStop={stopTrip}
-        />
+        <Remaining {...(remaining ?? route)} speed={speed} onStop={stopTrip} />
       </Show.Else>
     </Show>
   );
@@ -96,6 +93,19 @@ function Remaining({ distance, duration, speed, onStop }) {
   );
 }
 
+// In a room: its code, friends and Leave (nothing otherwise — no Create room
+// once arrived).
+function RoomIfIn() {
+  const { session } = useRoom();
+  return (
+    <Show>
+      <Show.If isTrue={!!session}>
+        <ShareWithFriends />
+      </Show.If>
+    </Show>
+  );
+}
+
 function Arrived({ onEnd }) {
   const { destination } = useTrip();
   // The name from the Profile tab, if the user has saved one.
@@ -131,6 +141,8 @@ function Arrived({ onEnd }) {
           End trip
         </Text>
       </Pressable>
+      {/* Waiting at the pin: who's still on the way. */}
+      <RoomIfIn />
     </View>
   );
 }

@@ -42,7 +42,8 @@ export default function useShareTrip() {
     speed,
   } = useTrip();
   const { userLngLat, userCourse } = useUserLocation();
-  const { connected, shareTrip, shareLocation, shareStatus } = useRoom();
+  const { connected, shareTrip, shareLocation, shareStatus, reportStatus } =
+    useRoom();
 
   const route = routeQuery.data?.routes[selectedRoute];
   const sharing = started && connected && !!route;
@@ -91,11 +92,17 @@ export default function useShareTrip() {
   const next = nextStatus(status, started, arrived);
   if (next !== status) setStatus(next);
 
-  // Sent when it changes or we (re)connect. Stopped / arrived carry the
-  // final position, skipping the 2 s wait.
+  // Always kept in the room context, in a room or not: the next join or
+  // rejoin carries it, so friends never see an old status flash up first.
+  useEffect(() => reportStatus(status), [status, reportStatus]);
+
+  // Sent when it changes or we (re)connect, with the position once started
+  // (not droppable, unlike the 2 s updates). So friends always get one:
+  // on Start even if this phone never moves (the first 2 s update can be
+  // dropped while the big route is still sending, and standing still sends
+  // no more), and on Stop / Arrive exactly where it ended.
   useEffect(() => {
     if (!connected) return;
-    const final = status === "stopped" || status === "arrived";
-    shareStatus(status, final ? liveNow() : undefined);
+    shareStatus(status, status === "not-started" ? undefined : liveNow());
   }, [connected, status, shareStatus]);
 }

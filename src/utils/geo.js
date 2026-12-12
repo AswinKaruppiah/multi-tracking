@@ -118,6 +118,20 @@ export function pointAlong(line, cumulative, index, along) {
   return [lng1 + (lng2 - lng1) * t, lat1 + (lat2 - lat1) * t];
 }
 
+// The box around [lng, lat] points, as [west, south, east, north] — the
+// same shape as a route's bounds, for fitting them on the map.
+export function boundsOf(points) {
+  let [west, south] = points[0];
+  let [east, north] = points[0];
+  for (const [lng, lat] of points) {
+    west = Math.min(west, lng);
+    east = Math.max(east, lng);
+    south = Math.min(south, lat);
+    north = Math.max(north, lat);
+  }
+  return [west, south, east, north];
+}
+
 // How far apart two directions are, in degrees (0–180).
 export function angleBetween(a, b) {
   const difference = Math.abs(a - b) % 360;

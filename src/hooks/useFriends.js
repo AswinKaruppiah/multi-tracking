@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 
 import { useRoom } from "@/context/room/RoomContext";
+import { formatInitials } from "@/utils/format";
 import { cumulativeDistances, pointAlong, snapToRoute } from "@/utils/geo";
 
 // Distances along each route line, worked out once per line (a friend's
@@ -28,8 +29,12 @@ function aheadOf(line, lngLat) {
   ];
 }
 
-// The other members of the room, as the map draws them. Only those with a
-// position (they've started); not this phone. Each:
+// The other members of the room, as the map draws them: everyone with a
+// position, whatever their status; not this phone. A friend who reopened
+// the app and rejoined is "not-started" but keeps their last position and
+// route, so they stay on the map instead of vanishing until they start
+// again. A friend who's never started (or left and rejoined) has no
+// position, so isn't drawn. Each:
 //   { phone, initials, lngLat, ahead, offline }
 //   initials  first 2 letters of their name, for the avatar
 //   ahead     [lng, lat] points of their route still to travel; null once
@@ -44,13 +49,12 @@ export default function useFriends() {
     return room.members.flatMap((member) => {
       const live = room.live?.[member.phone];
       if (member.phone === myPhone || !live) return [];
-      if (member.status === "not-started") return [];
       const route =
         member.status === "arrived" ? null : room.trips?.[member.phone]?.route;
       return [
         {
           phone: member.phone,
-          initials: member.name.trim().slice(0, 2).toUpperCase(),
+          initials: formatInitials(member.name),
           lngLat: live.lngLat,
           ahead: route ? aheadOf(route, live.lngLat) : null,
           offline: !member.isActive,

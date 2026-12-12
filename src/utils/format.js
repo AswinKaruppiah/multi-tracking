@@ -38,6 +38,11 @@ export function formatDateTime(timestamp) {
   return `${date.getDate()} ${MONTHS[date.getMonth()]}, ${hour12}:${minutes} ${period}`;
 }
 
+// A friend's avatar letters: "Harish" → "HA" (the first 2 letters).
+export function formatInitials(name) {
+  return name.trim().slice(0, 2).toUpperCase();
+}
+
 // 11.7 (m/s, from GPS) → "42 km/h"
 export function formatSpeed(metersPerSecond) {
   return `${Math.round(metersPerSecond * 3.6)} km/h`;

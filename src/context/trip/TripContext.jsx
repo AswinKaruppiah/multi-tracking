@@ -18,6 +18,7 @@ import useRoute from "@/hooks/useRoute";
 import useRouteProgress from "@/hooks/useRouteProgress";
 import useTripCamera from "@/hooks/useTripCamera";
 import useUserLocation from "@/hooks/useUserLocation";
+import { boundsOf } from "@/utils/geo";
 
 const TripContext = createContext(null);
 
@@ -194,6 +195,25 @@ export function TripProvider({ children }) {
   // The sheet's real height, measured by the sheet itself.
   const [sheetHeight, setSheetHeight] = useState(0);
 
+  // Fit [lng, lat] points on the map above the sheet: a friend's route
+  // (tapped in the list), or everyone's (the friends button). All within
+  // ~50 m (one spot, or a friend standing at the pin): centre on it instead
+  // of zooming all the way in. During a trip this stops following the user,
+  // like dragging the map; the locate button follows again.
+  const fitOnMap = useCallback(
+    (points) => {
+      const spots = points.filter(Boolean);
+      if (!spots.length) return;
+      setFollowing(false);
+      const bounds = boundsOf(spots);
+      const tiny =
+        bounds[2] - bounds[0] < 0.0005 && bounds[3] - bounds[1] < 0.0005;
+      if (tiny) showPin(spots[0], sheetHeight);
+      else fitRoute(bounds, sheetHeight);
+    },
+    [fitRoute, showPin, sheetHeight],
+  );
+
   // Show all routes above the sheet. Runs when new routes arrive (fetched or
   // from the cache) and again when the sheet grows to fit their cards, so
   // the fit uses its final height. Not during a trip (the camera follows the
@@ -253,6 +273,7 @@ export function TripProvider({ children }) {
       showStreetMap,
       centerOnUser: locate,
       pauseFollow,
+      fitOnMap,
       // Destination
       destination,
       dropPin,
@@ -289,6 +310,7 @@ export function TripProvider({ children }) {
       showStreetMap,
       locate,
       pauseFollow,
+      fitOnMap,
       destination,
       dropPin,
       clearDestination,

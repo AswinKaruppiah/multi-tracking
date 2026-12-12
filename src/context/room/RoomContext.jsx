@@ -58,6 +58,9 @@ const withStatus = (room, phone, status, live) => ({
 //               leave here; the others then see us offline)
 //   shareTrip(trip), shareLocation(live), shareStatus(status, live?)
 //               send this phone's trip / latest position / status
+//   reportStatus(status)
+//               this phone's trip status, in or out of a room (sent with
+//               the next create / join / rejoin)
 //   onMemberLeft(callback)
 //               callback({ phone, name }) when another member leaves;
 //               returns a function that stops it
@@ -76,6 +79,15 @@ export function RoomProvider({ children }) {
   const saveSession = useCallback((next) => {
     sessionRef.current = next;
     setSession(next);
+  }, []);
+
+  // This phone's trip status right now, kept up to date by useShareTrip
+  // (in or out of a room). Sent inside create / join / rejoin, so the
+  // server sets it before telling the others: otherwise they'd briefly see
+  // the status saved before we went offline, then ours.
+  const myStatus = useRef("not-started");
+  const reportStatus = useCallback((status) => {
+    myStatus.current = status;
   }, []);
 
   // Sends an event and waits for the reply. No reply in 10 s: the server
@@ -112,7 +124,12 @@ export function RoomProvider({ children }) {
 
   const createRoom = useCallback(
     async ({ name, phone, destination }) => {
-      const created = await send("room:create", { name, phone, destination });
+      const created = await send("room:create", {
+        name,
+        phone,
+        destination,
+        status: myStatus.current,
+      });
       saveSession({ code: created.code, name, phone });
       setRoom(created);
       setConnected(true);
@@ -124,7 +141,12 @@ export function RoomProvider({ children }) {
 
   const joinRoom = useCallback(
     async ({ code, name, phone }) => {
-      const joined = await send("room:join", { code, name, phone });
+      const joined = await send("room:join", {
+        code,
+        name,
+        phone,
+        status: myStatus.current,
+      });
       saveSession({ code, name, phone });
       setRoom(joined);
       setConnected(true);
@@ -213,7 +235,9 @@ export function RoomProvider({ children }) {
       if (!current) return;
       log("rejoin", current.code);
       try {
-        setRoom(await send("room:join", current));
+        setRoom(
+          await send("room:join", { ...current, status: myStatus.current }),
+        );
         setConnected(true);
       } catch (error) {
         log("rejoin failed, retry in 3 s:", error.message);
@@ -305,6 +329,7 @@ export function RoomProvider({ children }) {
       shareTrip,
       shareLocation,
       shareStatus,
+      reportStatus,
       onMemberLeft,
     }),
     [
@@ -317,6 +342,7 @@ export function RoomProvider({ children }) {
       shareTrip,
       shareLocation,
       shareStatus,
+      reportStatus,
       onMemberLeft,
     ],
   );
