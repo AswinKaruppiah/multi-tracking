@@ -9,12 +9,14 @@ import { useTrip } from "@/context/trip/TripContext";
 import useSatelliteStyle from "@/hooks/useSatelliteStyle";
 
 import DestinationMarker from "./DestinationMarker";
+import Friends from "./Friends";
 import RouteLine from "./RouteLine";
 import SatelliteStatus from "./SatelliteStatus";
 import UserMarker from "./UserMarker";
 
-// The map with the user, the pin and the routes. GPS updates re-render only
-// UserMarker, never the map itself.
+// The map with the user, the pin, the routes and friends in the room. GPS
+// updates re-render only UserMarker, and friends' updates only Friends —
+// never the map itself.
 export default function TripMap() {
   const {
     cameraRef,
@@ -93,6 +95,10 @@ export default function TripMap() {
           // (e.g. fitting a route only a few meters long).
           maxZoom={19}
         />
+
+        {/* Friends in the room. First, so their routes sit under this
+            phone's route (layers added first are drawn lowest). */}
+        <Friends />
 
         {/* `?.`: Show.If builds its children even when false. */}
         <Show>

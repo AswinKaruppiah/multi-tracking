@@ -19,6 +19,15 @@ export const MAP_ATTRIBUTION = "© OpenStreetMap contributors";
 export const SATELLITE_ATTRIBUTION =
   "Powered by Esri | Esri, Vantor, Earthstar Geographics, © OpenStreetMap contributors";
 
+// Friends in the room, the same for every friend: black avatars and routes
+// with a white edge, so they stand apart from this phone's blue route and
+// the gray other routes, and the edge keeps them visible on dark satellite
+// photos.
+export const FRIEND_COLOR = "#000000";
+export const FRIEND_EDGE_COLOR = "#FFFFFF";
+// Offline friends (lost internet, closed the app) are drawn this faded.
+export const FRIEND_OFFLINE_OPACITY = 0.4;
+
 // [longitude, latitude] maps open on when the user's position is unknown.
 export const DEFAULT_CENTER = [80.2707, 13.0827];
 
